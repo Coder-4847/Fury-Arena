@@ -10,7 +10,9 @@ import { Duel } from './combat/duel.js';
 import { FIGHTERS } from './combat/cast.js';
 import { Input } from './core/input.js';
 import { Sound } from './core/audio.js';
-import { loadSettings, saveSettings } from './core/settings.js';
+import { Run, scoreOf } from './data/modes.js';
+import { PadNav } from './ui/padnav.js';
+import { loadSettings, saveSettings, loadSave, storeSave } from './core/settings.js';
 import { clamp } from './core/math.js';
 import { UI, $ } from './ui/ui.js';
 
@@ -26,9 +28,9 @@ async function boot() {
   await progress(20, 'Raising the arena'); const city = new City(scene, settings.arena);
   await progress(55, 'Bolting on armour'); await progress(75, 'Rolling in the weather'); const fx = new Effects(scene), air = new Atmosphere(view.renderer, scene, view.q);
   const wreck = new Wreckage(scene, fx, city.chunkGeo, settings.quality === 'low' ? 900 : 2200), detail = () => city.crowd.setCount({ low: 160, medium: 300, high: 420 }[settings.quality] || 300); detail();
-  const beams = headlamps(); let mech = null, state = 'title', crushed = 0, time = 0, steam = 0, hintT = 0, still = 0;
+  const beams = headlamps(); let mech = null, state = 'title', crushed = 0, time = 0, steam = 0, hintT = 0, still = 0, skyNow = null, clock = null, busy = false, run = null; const save = loadSave(), LOWER = { high: 'medium', medium: 'low' };
 
-  const sky = () => WEATHER[settings.weather] ? settings.weather : PLACES[city.place].weather, weather = (name = sky()) => { const p = air.set(name); city.mood(p, air.env.texture); fx.mood(p); wetness.value = p.wet; view.renderer.toneMappingExposure = p.exposure; for (const b of beams.cones) b.material.uniforms.k.value = 0.05 + p.night * 0.11; };
+  const sky = () => skyNow ? skyNow : WEATHER[settings.weather] ? settings.weather : PLACES[city.place].weather, weather = (name = sky()) => { const p = air.set(name); city.mood(p, air.env.texture); fx.mood(p); wetness.value = p.wet; view.renderer.toneMappingExposure = p.exposure; for (const b of beams.cones) b.material.uniforms.k.value = 0.05 + p.night * 0.11; };
   const near = (p) => clamp(1.25 - camera.position.distanceTo(p) / 230, 0.15, 1);
   const events = {
     footfall(m, p, w, jump, size) {
@@ -39,19 +41,31 @@ async function boot() {
     jetStart() { sound.ignite(); rig.shake(0.22); },
     bump(m, v) { const x = m.pos.x + Math.sin(m.yaw) * 11, z = m.pos.z + Math.cos(m.yaw) * 11; for (const h of [38, 55, 64]) fx.sparks(x, m.pos.y + h, z, 9, [-Math.sin(m.yaw), 0.4, -Math.cos(m.yaw)], 34); fx.puff(x, m.pos.y + 30, z, 0.5, 10); rig.shake(0.4); sound.crunch(); sound.footfall(0.8); },
   };
-  const duel = new Duel({ wreck, scene, city, fx, sound, rig, player: null, playerEvents: events, crush: (s) => crush(s), onEnd: (win, r) => { go('result'); ui.result(win, duel.B.data.name, r); } });
+  const duel = new Duel({ wreck, scene, city, fx, sound, rig, player: null, playerEvents: events, crush: (s) => crush(s), onEnd: (win, r) => { const out = run.settle({ win, ...r, crushed }); storeSave(save); go('result'); ui.result(win, duel.B.data.name, r, out); } });
   function crush(s) { crushed += s.crushed.length; for (const c of s.crushed) fx.sparks(c.x, 1, c.z, 22, [0, 0.9, 0], 30); if (s.lamps) fx.sparks(mech.pos.x, 5, mech.pos.z, 12, [0, 1, 0], 26); if (s.crushed.length || s.lamps) sound.crunch(); }
 
   const input = new Input($('stage')); input.bindTouch($('touch')); const coarse = matchMedia('(pointer: coarse)').matches;
   const go = (s) => { state = s; const play = s === 'play'; input.enabled = play; $('title').hidden = s !== 'title'; $('hud').hidden = s === 'title' || s === 'result'; if (s !== 'result' && $('result').open) $('result').close(); if (s === 'result') input.release(); $('touch').hidden = !(play && coarse); document.body.classList.toggle('touching', coarse); if (s === 'pause') { input.release(); $('pause').showModal(); } else if ($('pause').open) $('pause').close(); sound.setPaused(s === 'pause'); };
+  /** Starts the fight a run asked for. */
+  function begin(n) {
+    const mode = run.mode; skyNow = n.weather; weather(); duel.start(n.foe || $('foe').value, n.skill || $('skill').value, { hull: n.hull, start: n.start, duo: mode === 'duo', coach: mode === 'training', touch: coarse }); input.duo = mode === 'duo'; clock = n.clock ?? null; ui.clock(clock, 0); if (n.tag && mode !== 'training' && mode !== 'duo') ui.toast(n.tag, 2.2);
+    crushed = 0; rig.yaw = 0; rig.pitch = 0.02; rig.look.copy(mech.pos).setY(47); rig.mode = 0; rig.idle = 9; rig.side = null; rig.cur = 1; hintT = 14; ui.hint(coarse || mode === 'training' ? '' : mode === 'duo' ? 'Player two: gamepad, or arrow keys and number pad. Esc shows every key' : duel.solo ? 'Sprint through walls, punch them, or face a building and press U to tear it up. Esc shows every move' : 'J punch, K heavy, L kick, F block, U grab, 1 2 3 powers. Esc shows every move'); if (duel.solo) sound.horn(); go('play'); document.activeElement?.blur();
+  }
+  /** Takes everyone to another arena behind a cover, and draws it once so the first frame is ready. */
+  async function move(place, title, note, w = null) { busy = true; go('title'); ui.cover(title, note); await new Promise((r) => setTimeout(r, 80)); skyNow = w; duel.travel(place); detail(); weather(); mech.place(0, 0, 0); tick(0.016); view.render(time); await new Promise((r) => setTimeout(r, w ? 1100 : 60)); busy = false; ui.cover(null); }
+  function timeUp() { const v = scoreOf(city.ruins.fallen, crushed), out = run.settle({ levelled: city.ruins.fallen, crushed }); storeSave(save); clock = null; go('result'); ui.result(true, '', { rows: [['Buildings levelled', city.ruins.fallen], ['Cars flattened', crushed], ['Score', v.toLocaleString('en')]] }, out); }
   const ui = new UI(settings, {
     click() { sound.start(); sound.setVolume(settings.volume); sound.ui(); },
-    deploy() { duel.start($('foe').value, $('skill').value); crushed = 0; rig.yaw = 0; rig.pitch = 0.02; rig.look.copy(mech.pos).setY(47); rig.mode = 0; rig.idle = 9; rig.side = null; rig.cur = 1; hintT = 14; ui.hint(coarse ? '' : duel.solo ? 'Sprint through walls, punch them, or face a building and press U to tear it up. Esc shows every move' : 'J punch, K heavy, L kick, F block, U grab, 1 2 3 powers. Esc shows every move'); if (duel.solo) sound.horn(); go('play'); document.activeElement?.blur(); },
+    saved() { storeSave(save); },
+    deploy() {
+      if (busy) return; if (state === 'title' || !run) run = new Run(settings.mode, save, 1 + Math.floor(Math.random() * 1e6)); const n = run.next(), place = n.arena || settings.arena; if (city.place === place) { begin(n); return; }
+      const f = FIGHTERS[n.foe]; move(place, f ? f.name : 'Moving out', n.brief || PLACES[place].label, n.weather).then(() => begin(n));
+    },
     robot(id) { settings.robot = id; saveSettings(settings); choose(id); },
     async arena(id) { settings.arena = id; settings.weather = 'auto'; saveSettings(settings); ui.moving(true); await new Promise((r) => setTimeout(r, 60)); duel.travel(id); detail(); weather(); mech.place(0, 0, 0); ui.moving(false); },
-    resume() { go('play'); }, quit() { duel.end(); mech.place(0, 0, 0); go('title'); },
-    setting(k) { if (k === 'quality') { view.setQuality(settings.quality); detail(); air.setQuality(view.q); } if (k === 'weather') weather(); if (k === 'volume') sound.setVolume(settings.volume); },
-  });
+    resume() { go('play'); }, quit() { duel.end(); clock = null; ui.clock(null); input.duo = false; skyNow = null; weather(); mech.place(0, 0, 0); go('title'); ui.mode(); if (city.place !== settings.arena) move(settings.arena, 'Ironwake', PLACES[settings.arena].label); },
+    setting(k) { if (k === 'music') sound.score.setVolume(settings.music); if (k === 'quality') { settings.tuned = true; saveSettings(settings); view.setQuality(settings.quality); detail(); air.setQuality(view.q); } if (k === 'weather') weather(); if (k === 'volume') sound.setVolume(settings.volume); },
+  }, save); sound.score.volume = settings.music; const nav = new PadNav((open) => { if (!open) return; if (open.id === 'pause') go('play'); else if (open.id === 'result') $('leave').click(); else open.close(); });
 
   duel.ui = ui; const choose = (id) => { mech = duel.pilot(FIGHTERS[id]?.kind === 'robot' ? id : 'meridian'); beams.attach(mech); weather(); if (state === 'title') mech.place(0, 0, 0); }; choose(settings.robot); ui.pilot(mech.data);
   function tick(real) {
@@ -60,17 +74,19 @@ async function boot() {
     if (state === 'pause') { rig.applyShake(0); return; }
     if (duel.active) dt = duel.pace(real); time += dt; let cmd = { mx: 0, mz: 0 };
     if (state === 'play') {
-      if (hit('view')) ui.toast(rig.cycle() + ' camera'); if (hit('horn')) { sound.horn(); rig.shake(0.18); }
-      if (hit('weather')) { const k = Object.keys(WEATHER); settings.weather = k[(k.indexOf(sky()) + 1) % k.length]; saveSettings(settings); weather(); ui.toast(WEATHER[settings.weather].label); }
-      if (hit('lock') && duel.foe) { duel.lock = !duel.lock; ui.toast(duel.lock ? 'Locked on' : 'Lock off'); }
+      if (hit('view') && !duel.duo) ui.toast(rig.cycle() + ' camera'); if (hit('horn')) { sound.horn(); rig.shake(0.18); }
+      if (hit('weather')) { const k = Object.keys(WEATHER); const w = k[(k.indexOf(sky()) + 1) % k.length]; if (skyNow) skyNow = w; else { settings.weather = w; saveSettings(settings); } weather(); ui.toast(WEATHER[w].label); }
+      if (hit('lock') && duel.foe && !duel.duo) { duel.lock = !duel.lock; ui.toast(duel.lock ? 'Locked on' : 'Lock off'); }
       if (hit('lamps')) mech.lamps = !mech.lamps;
-      const lockYaw = duel.foe && duel.lock ? Math.atan2(duel.B.body.pos.x - mech.pos.x, duel.B.body.pos.z - mech.pos.z) : null, yaw = lockYaw !== null ? lockYaw + (rig.mode === 2 ? 0 : (rig.side || -1) * 0.3) : rig.mode === 2 ? Math.atan2(mech.pos.x - camera.position.x, mech.pos.z - camera.position.z) : rig.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
+      const lockYaw = duel.foe && duel.lock && !duel.duo ? Math.atan2(duel.B.body.pos.x - mech.pos.x, duel.B.body.pos.z - mech.pos.z) : null, yaw = lockYaw !== null ? lockYaw + (rig.mode === 2 ? 0 : (rig.side || -1) * 0.3) : rig.mode === 2 ? Math.atan2(mech.pos.x - camera.position.x, mech.pos.z - camera.position.z) : rig.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
       cmd = { mx: s * inp.y - c * inp.x, mz: c * inp.y + s * inp.x, run: inp.run, jump: hit('jump'), jumpHeld: inp.hold.jump, dash: hit('dash'), block: inp.hold.block, fwd: inp.y > 0.5, back: inp.y < -0.5, side: Math.abs(inp.x) > 0.6 && Math.abs(inp.y) < 0.4 }; for (const k of ['light', 'heavy', 'kick', 'grab', 'finish', 'p1', 'p2', 'p3']) cmd[k] = hit(k); cmd.run = cmd.run && Math.hypot(inp.x, inp.y) > 0.3;
+      if (inp.two) { const t = inp.two, q = duel.second = { mx: s * t.y - c * t.x, mz: c * t.y + s * t.x, run: t.run && Math.hypot(t.x, t.y) > 0.3, jump: t.pressed.has('jump'), jumpHeld: t.hold.jump, dash: t.pressed.has('dash'), block: t.hold.block, fwd: t.y > 0.5, back: t.y < -0.5, side: Math.abs(t.x) > 0.6 && Math.abs(t.y) < 0.4 }; q.barge = q.run; for (const k of ['light', 'heavy', 'kick', 'grab', 'finish', 'p1', 'p2', 'p3']) q[k] = t.pressed.has(k); }
+      if (clock !== null) { clock -= real; ui.clock(clock, scoreOf(city.ruins.fallen, crushed)); if (clock <= 0) { timeUp(); return; } }
       if (hintT > 0 && (hintT -= real) <= 0) ui.hint('');
     }
     // Physics in small slices so slow devices behave the same as fast ones.
     const n = Math.max(1, Math.ceil(dt / (1 / 60))), once = { jump: false, dash: false, light: false, heavy: false, kick: false, grab: false, finish: false, p1: false, p2: false, p3: false };
-    if (duel.active) for (let i = 0; i < n; i++) { duel.update(dt / n, real / n, cmd, time); cmd = { ...cmd, ...once }; }
+    if (duel.active) for (let i = 0; i < n; i++) { duel.update(dt / n, real / n, cmd, time); cmd = { ...cmd, ...once }; if (duel.second) duel.second = { ...duel.second, ...once }; }
     else { for (let i = 0; i < n; i++) { mech.update(dt / n, cmd); cmd = { ...cmd, ...once }; } mech.pose(dt); mech.glow(time); }
     beams.update(mech.lamps); city.update(dt, duel.active ? duel.bodies : [], mech.pos);
     for (const m of duel.bodies) if (m.jets && m.jet > 0.08) for (const [bone, p] of m.jets) { const w = p.clone().applyMatrix4(m.bones[bone].matrixWorld), d = new THREE.Vector3(0, -1, -0.32).transformDirection(m.bones[bone].matrixWorld); fx.jet(w, d, m.jet, dt); }
@@ -83,10 +99,11 @@ async function boot() {
   await progress(90, 'Warming the reactor'); go('title'); tick(0.016); view.renderer.compile(scene, camera); view.render(0); await progress(100); $('loading').classList.add('out'); setTimeout(() => $('loading').hidden = true, 900);
 
   let last = performance.now(); const manual = qs.has('manual');
-  const frame = (now) => { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (state === 'pause') { const esc = input.poll(0).pressed.has('pause'); if (esc) go('play'); else if (still++ > 1) return; } else still = 0; if (raw < 0.5) view.pace(raw); tick(Math.min(raw, 0.066)); view.render(time); };
+  const frame = (now) => { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (state === 'pause') { const esc = input.poll(0).pressed.has('pause'); if (esc) go('play'); else if (still++ > 1) return; } else still = 0; if (raw < 0.5 && !busy) view.pace(raw); if (view.struggling) { view.struggling = false; const q = LOWER[settings.quality]; if (q && !settings.tuned) { settings.quality = q; saveSettings(settings); view.setQuality(q); detail(); air.setQuality(view.q); ui.toast('Graphics lowered to keep it smooth', 2.5); } } tick(Math.min(raw, 0.066)); view.render(time); if (state === 'play') nav.skip(); else nav.update(raw); music(); };
+  const music = () => { const A = duel.A, B = duel.B, S = sound.score; S.set(state === 'title' || state === 'result' ? 'title' : duel.fight?.over ? 'off' : 'fight', duel.solo ? 0.35 : A && B ? clamp(1.05 - Math.min(A.hp / A.maxHp, B.hp / B.maxHp)) : 0); S.tick(); };
   if (!manual) requestAnimationFrame(frame);
   // Hook for automated checks: advance time by hand and read state.
-  window.ironwake = { duel, view, city, get mech() { return mech; }, choose, fx, rig, input, air, weather, tick, render: () => view.render(time), get state() { return state; }, get crushed() { return crushed; }, step(sec, dt = 1 / 60) { for (let t = 0; t < sec - 1e-6; t += dt) tick(dt); } };
+  window.ironwake = { nav, duel, view, city, save, sound, get run() { return run; }, get clock() { return clock; }, set clock(v) { clock = v; }, get mech() { return mech; }, choose, fx, rig, input, air, weather, tick, render: () => view.render(time), get state() { return state; }, get crushed() { return crushed; }, step(sec, dt = 1 / 60) { for (let t = 0; t < sec - 1e-6; t += dt) tick(dt); } };
 }
 
 /** Shoulder lamps: soft additive cones, no real light cost. */

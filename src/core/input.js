@@ -6,14 +6,17 @@ const KEYS = {
   KeyJ: 'light', KeyK: 'heavy', KeyL: 'kick', KeyU: 'grab', KeyX: 'finish', KeyF: 'block', KeyE: 'lock', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3',
   Escape: 'pause', KeyP: 'pause', ArrowLeft: 'camL', ArrowRight: 'camR', ArrowUp: 'camU', ArrowDown: 'camD',
 };
+/** Player two on the same keyboard. */
+const KEYS2 = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', NumpadAdd: 'run', Numpad4: 'light', Numpad5: 'heavy', Numpad6: 'kick', NumpadEnter: 'grab', Numpad0: 'block', Numpad7: 'jump', Numpad8: 'dash', Numpad9: 'finish', Numpad1: 'p1', Numpad2: 'p2', Numpad3: 'p3' };
 const PAD = { 0: 'jump', 1: 'kick', 2: 'light', 3: 'heavy', 4: 'block', 5: 'dash', 6: 'grab', 8: 'view', 9: 'pause', 10: 'run', 11: 'lock', 12: 'p2', 13: 'finish', 14: 'p1', 15: 'p3' };
 const dead = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;
 
 export class Input {
   constructor(surface) {
     this.surface = surface; this.held = new Set(); this.pressed = new Set(); this.padHeld = new Set();
-    this.look = { x: 0, y: 0 }; this.zoom = 0; this.stick = { x: 0, y: 0 }; this.enabled = false; this.usedLook = 0;
+    this.look = { x: 0, y: 0 }; this.zoom = 0; this.stick = { x: 0, y: 0 }; this.enabled = false; this.usedLook = 0; this.duo = false; this.two = { held: new Set(), pressed: new Set(), pad: new Set() };
     addEventListener('keydown', (e) => {
+      if (this.duo && this.enabled && KEYS2[e.code]) { e.preventDefault(); const k = KEYS2[e.code]; if (!e.repeat) { this.two.held.add(k); this.two.pressed.add(k); } return; }
       const a = KEYS[e.code];
       if (!a || e.ctrlKey || e.metaKey) return;
       if (e.target.matches?.('input,select,button') && a !== 'pause') return;
@@ -21,8 +24,8 @@ export class Input {
       if (this.enabled || a === 'pause') e.preventDefault();
       if (!e.repeat) { this.held.add(a); this.pressed.add(a); }
     });
-    addEventListener('keyup', (e) => { const a = KEYS[e.code]; if (a) this.held.delete(a); });
-    addEventListener('blur', () => { this.held.clear(); this.pressed.add('blur'); });
+    addEventListener('keyup', (e) => { this.two.held.delete(KEYS2[e.code]); const a = KEYS[e.code]; if (a) this.held.delete(a); });
+    addEventListener('blur', () => { this.held.clear(); this.two.held.clear(); this.pressed.add('blur'); });
     let drag = null;
     surface.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
@@ -66,12 +69,18 @@ export class Input {
     }
   }
   release() { if (document.pointerLockElement) { this.wasLocked = false; document.exitPointerLock(); } }
+  /** Player two: a gamepad if there is one spare, plus arrows and number pad. */
+  second(pad) {
+    const T = this.two, now = new Set(), h = T.held; let x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), y = (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0);
+    if (pad) { x += dead(pad.axes[0]); y -= dead(pad.axes[1]); for (const i in PAD) if (pad.buttons[i]?.pressed) { now.add(PAD[i]); if (!T.pad.has(PAD[i])) (PAD[i] === 'pause' ? this : T).pressed.add(PAD[i]); } if (pad.buttons[7]?.pressed) now.add('run'); }
+    T.pad = now; const l = Math.max(1, Math.hypot(x, y)), on = (a) => h.has(a) || now.has(a), out = { x: x / l, y: y / l, run: on('run'), pressed: T.pressed, hold: { jump: on('jump'), block: on('block') } }; T.pressed = new Set(); return out;
+  }
   /** Reads everything once. Call exactly once per rendered frame. */
   poll(dt) {
     const h = this.held, on = (a) => h.has(a) || this.padHeld.has(a);
     let x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0) + this.stick.x;
     let y = (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0) + this.stick.y;
-    const pad = [...(navigator.getGamepads?.() || [])].find((p) => p?.connected && p.mapping === 'standard');
+    const pads = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected && p.mapping === 'standard'), pad = this.duo && pads.length < 2 ? null : pads[0], two = this.duo ? this.second(pads.length < 2 ? pads[0] : pads[1]) : null;
     const now = new Set();
     if (pad) {
       x += dead(pad.axes[0]); y -= dead(pad.axes[1]);
@@ -85,7 +94,7 @@ export class Input {
     if (kx || ky) this.addLook(kx * dt * 900, ky * dt * 600);
     const l = Math.max(1, Math.hypot(x, y));
     const out = { x: clamp(x / l, -1, 1), y: clamp(y / l, -1, 1), run: on('run') || Math.hypot(this.stick.x, this.stick.y) > 0.92, lookX: this.look.x, lookY: this.look.y,
-      zoom: this.zoom, pressed: this.pressed, hold: { jump: on('jump'), block: on('block') } };
+      two, zoom: this.zoom, pressed: this.pressed, hold: { jump: on('jump'), block: on('block') } };
     this.look = { x: 0, y: 0 }; this.zoom = 0; this.pressed = new Set();
     return out;
   }

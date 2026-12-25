@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Combatant, Fight } from './fight.js';
 import { Brain, Nav } from './ai.js';
+import { Coach } from './coach.js';
 import { Motion } from './motion.js';
 import { makeBody } from './cast.js';
 import { Spectacle } from '../render/spectacle.js';
@@ -37,11 +38,13 @@ export class Duel {
   }
   /** Swaps the machine the player drives. */
   pilot(id) { this.end(); const old = this.player, { body } = this.castBody(id, 'me'); if (old) old.group.visible = false; this.player = body; body.group.visible = true; return body; }
-  start(id, skill) {
+  /** o: hull = opponent's hull multiplier, start = how healthy the player begins, duo = a second person drives the opponent, coach = training. */
+  start(id, skill, o = {}) {
+    this.duo = !!o.duo; this.coach = null; this.rig.duo = this.duo;
     this.end(); this.city.restore(); this.solo = id === 'free'; if (this.solo) { this.startSolo(); return; } this.id = id; const { data, body } = this.castBody(id, 'foe'), me = this.player; body.group.visible = true; me.place(0, -64, 0); body.place(0, body.k > 1.3 ? 74 : 64, Math.PI);
-    const A = this.A = new Combatant(me, me.data, tune(me.data)), B = this.B = new Combatant(body, data, tune(data)); this.fight = new Fight(A, B, this.city, this.rules()); this.nav ||= new Nav(this.city.solids, EDGE); this.brain = new Brain(B, this.fight, skill, Math.random, this.nav);
+    const A = this.A = new Combatant(me, me.data, tune(me.data)), T = tune(data), B = this.B = new Combatant(body, data, { ...T, hull: Math.round(T.hull * (o.hull || 1)) }); this.fight = new Fight(A, B, this.city, this.rules()); this.nav ||= new Nav(this.city.solids, EDGE); this.brain = this.duo ? { update: () => this.second || { mx: 0, mz: 0 } } : new Brain(B, this.fight, skill, Math.random, this.nav); A.hp = A.maxHp * (o.start || 1); if (o.coach) { this.brain = this.coach = new Coach(this, o.touch); const F = this.fight, tell = F.emit; F.emit = (n, ...a) => { tell.call(F, n, ...a); this.coach?.hear(n, { me: a[0] === A, combo: a[0]?.combo, button: a[0]?.btn }); }; }
     for (const c of [A, B]) { c.body.motion = new Motion(c, (aim, out) => c.foe.body.point(aim, out, c.body.pos)); c.body.shedAt = 0; c.ghost = 1; c.muzzle = (id, i) => this.show.muzzle(c, id, i); c.vital = (o) => vital(c.body, o); c.skull = (o) => skull(c.body, o); }
-    this.active = true; this.lock = true; this.intro = 2.7; this.roared = false; this.rig.side = -1; this.rig.sideT = 0; this.fight.live = false; this.stop = this.slow = 0; this.over = 0; this.sounded = 0; this.beamT = 0; this.tetherT = 0; this.beamC = this.tetherC = this.b0 = null; this.shown = false; this.drip = 0; this.ui.fightStart(me.data, data, A); for (const c of [A, B]) this.paint(c);
+    this.active = true; this.lock = true; this.intro = 2.7; this.roared = false; this.rig.side = -1; this.rig.sideT = 0; this.fight.live = false; this.stop = this.slow = 0; this.over = 0; this.sounded = 0; this.beamT = 0; this.tetherT = 0; this.beamC = this.tetherC = this.b0 = null; this.shown = false; this.drip = 0; this.ui.fightStart(me.data, data, A, this.duo); A.ghost = A.hp / A.maxHp; for (const c of [A, B]) this.paint(c);
   }
   startSolo() {
     const me = this.player; me.place(0, -20, 0); const A = this.A = new Combatant(me, me.data, tune(me.data)), B = this.B = new Combatant(NOBODY, me.data, tune(me.data)); B.hidden = true; this.fight = new Fight(A, B, this.city, this.rules()); me.motion = new Motion(A, (aim, out) => out.set(me.pos.x + Math.sin(me.yaw) * 27, me.pos.y + { head: 62, chest: 50, gut: 38, shin: 12 }[aim] * me.k, me.pos.z + Math.cos(me.yaw) * 27)); me.shedAt = 0; A.ghost = 1; A.muzzle = (id, i) => this.show.muzzle(A, id, i);
@@ -60,7 +63,7 @@ export class Duel {
     });
   }
   end() {
-    if (!this.active) return; this.active = false; this.sound.beam(false); this.finale.clear(); this.show.clear(); this.ui.veil(null); this.fx.clearFight(); this.city.restore(); this.levelled = 0;
+    if (!this.active) return; this.active = false; this.coach = null; this.rig.duo = false; this.ui.lesson(null); this.sound.beam(false); this.finale.clear(); this.show.clear(); this.ui.veil(null); this.fx.clearFight(); this.city.restore(); this.levelled = 0;
     for (const c of this.solo ? [this.A] : [this.A, this.B]) { const b = c.body; b.act = null; b.reel = b.charge = b.gravity01 = 0; b.guarding = false; b.ram = b.smashed = 0; b.under = false; b.fall = 0; b.limp = 0; b.rising = 0; b.ail = null; rejoinAll(b); b.t = c.base || b.t; b.group.traverse((m) => { if (m.shed) { m.visible = true; m.shed = false; } }); c.hp = c.maxHp; this.paint(c); }
     if (!this.solo) this.B.body.group.visible = false; this.fight = null;
   }
@@ -70,7 +73,7 @@ export class Duel {
   hold(t) { this.stop = Math.max(this.stop, t); }
   mid(c, s, out) { c.body.tip(s.limb, out); c.foe.body.point(s.aim, a3, c.body.pos); return out.lerp(a3, s.limb === 'T' || s.limb === 'B' ? 0.6 : 0.35); }
   rules() {
-    const { fx, rig, sound, city, ui } = this, dir = (c) => { const y = this.fight.bearing(c); return a2.set(Math.sin(y), 0, Math.cos(y)); }, say = (c, mine, theirs) => ui.call(c === this.A ? mine : theirs, c === this.A);
+    const { fx, rig, sound, city, ui } = this, dir = (c) => { const y = this.fight.bearing(c); return a2.set(Math.sin(y), 0, Math.cos(y)); }, say = (c, mine, theirs) => ui.call(c === this.A || this.duo ? mine : theirs, c === this.A || this.duo);
     return {
       contact: (c, s) => {                                                     // fists and tails do not stop at the opponent
         const p = c.body.tip(s.limb, V()), d = dir(c), y = c.body.yaw, v = { x: Math.sin(y) * 20, y: 6, z: Math.cos(y) * 20 }, r = s.limb === 'T' ? 13 : s.limb === 'B' ? 12 : 7; if (c.kaiju ? s.limb !== 'T' : true) { p.x += Math.sin(y) * 4; p.z += Math.cos(y) * 4; }
@@ -117,7 +120,7 @@ export class Duel {
     this.powers(dt, time); this.show.update(dt, time); this.finale.update(dt, real, time); fx.fightUpdate(dt, () => this.sound.crunch());
     if ((this.drip -= dt) < 0) { this.drip = 0.13; for (const c of this.solo ? [A] : [A, B]) { const h = c.hp / c.maxHp; if (Math.random() > (1 - h) * 0.9 || c.hidden) continue; const p = c.body.point(Math.random() < 0.5 ? 'chest' : 'gut', V(), { x: c.body.pos.x + Math.random() - 0.5, z: c.body.pos.z + Math.random() - 0.5 }); if (c.kaiju) { fx.goo.emit({ x: p.x, y: p.y - 6, z: p.z, vx: 0, vy: -4, vz: 0, grav: 50, life: 1.3, size: 1.8, streak: 0.06, r: 0.02, g: 0.2, b: 0.95, a: 1, fade: 0.2 }); if (Math.random() < 0.3) fx.splat(p.x, p.z, 6 + Math.random() * 6, c.body.pos.y); } else if (h < 0.65) { fx.sparks(p.x, p.y, p.z, 7, [0, 0.2, 0], 22); fx.steam(p); } }
       for (const c of this.solo ? [A] : [A, B]) for (const k in c.parts) if (c.parts[k].gone && !c.hidden && Math.random() < 0.55) { const p = stumpOf(c.body, k).getWorldPosition(V()); if (c.kaiju) { for (let i = 0; i < 3; i++) fx.goo.emit({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 16, vy: Math.random() * 9, vz: (Math.random() - 0.5) * 16, grav: 55, life: 1.4, size: 1.6, streak: 0.05, r: 0.02, g: 0.2, b: 0.95, a: 1, fade: 0.2 }); if (Math.random() < 0.12) fx.splat(p.x, p.z, 8, c.body.pos.y); } else { fx.sparks(p.x, p.y, p.z, 9, [0, 0.1, 0], 26); if (Math.random() < 0.4) fx.steam(p); } } }
-    if (this.over) { this.over += real; if (this.over > (this.finale.live ? 5.2 : 4.2) && !this.shown) { this.shown = true; this.onEnd(fight.winner === A, { time: fight.time, dealt: A.dealt, taken: B.dealt, best: A.best, levelled: this.city.ruins.fallen }); } } else this.shown = false;
+    if (this.over) { this.over += real; if (this.over > (this.finale.live ? 5.2 : 4.2) && !this.shown) { this.shown = true; this.onEnd(fight.winner === A, { time: fight.time, dealt: A.dealt, taken: B.dealt, best: A.best, hull: A.hp / A.maxHp, finished: !!A.fin, levelled: this.city.ruins.fallen }); } } else this.shown = false;
     if ((this.promptT = (this.promptT || 0) - real) < 0) { this.promptT = 0.2; if (!this.solo && !fight.over && B.state === 'dazed' && !A.busy) { const l = finishersFor(A, B); this.ui.finish(fight.canFinish(A) ? l.map((id) => FINISHERS[id].label) : []); } else this.ui.prompt(A.state === 'dazed' && !fight.over ? 'mash' : fight.over || this.intro > 0 || A.busy ? null : A.prop ? 'held' : (this.solo || B.out || fight.gap(A) > 27) && this.city.canRip(A.body) ? 'rip' : null); }
     this.ui.fight(real, A, this.solo ? null : B);
   }

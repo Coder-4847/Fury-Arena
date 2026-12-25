@@ -1,6 +1,7 @@
 // All sound is synthesised. Nothing plays until start() runs inside a click.
+import { Score } from './score.js';
 export class Sound {
-  constructor() { this.ctx = null; this.volume = 0.7; }
+  constructor() { this.score = new Score(); this.ctx = null; this.volume = 0.7; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -21,7 +22,7 @@ export class Sound {
     // Reactor hum: two detuned saws, barely there.
     this.hum = c.createGain(); this.hum.gain.value = 0.035; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 150;
     for (const hz of [41, 41.6, 82.3]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(f); o.start(); }
-    f.connect(this.hum).connect(this.out);
+    f.connect(this.hum).connect(this.out); this.score.open(c, this.out, n, this.verb);
   }
   setVolume(v) { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setPaused(p) { if (this.ctx) p ? this.ctx.suspend() : this.ctx.resume(); }

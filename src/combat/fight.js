@@ -60,7 +60,7 @@ export class Fight {
     if (b[0] === 'p' && b.length === 2) { this.cast(c, c.powers[+b[1] - 1]); return; }
     if (c.prop) { c.buffer = null; this.strike(c, b === 'grab' || b === 'kick' ? 'building hurl' : 'building smash'); return; }
     if (b === 'grab') { if (c.armless) { c.buffer = null; return; } if (c.body.grounded) { c.buffer = null; if ((c.foe.out || c.foe.hidden || this.gap(c) > THROW.reach + THROW.lunge) && !c.lost('armL') && !c.lost('armR') && this.world.canRip?.(c.body)) { c.to('pry', PRY.end); c.landed = false; this.emit('pry', c); return; } c.to('grab', THROW.wind); c.landed = false; this.lunge(c, THROW); this.emit('swing', c, THROW); } return; }
-    const id = pickStrike(b, ctx); if (id) { c.buffer = null; this.strike(c, id); }
+    const id = pickStrike(b, ctx); if (id) { c.buffer = null; c.btn = b; this.strike(c, id); }
   }
   strike(c, id) {
     const s = this.able(c, STRIKES[id]); if (!s || (!c.body.grounded && !s.air)) return false; c.to('strike', s.total); c.cur = s; c.landed = false; c.blocking = false; this.lunge(c, s); if (!s.prop) this.drop(c); if (s.hop && c.body.grounded) c.body.hop(s.hop); this.emit('swing', c, s); return true;

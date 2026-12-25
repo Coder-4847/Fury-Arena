@@ -78,3 +78,14 @@ label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:14px;m
 @media(max-height:560px){#title .pick{grid-template-columns:repeat(4,minmax(0,1fr));width:min(92vw,760px);max-width:none!important;gap:6px}#title .pick label{font-size:13px}#title .pick select{min-height:38px;padding-left:8px}}
 @media(max-height:560px) and (max-width:700px){#title .pick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:560px){#title h1{font-size:42px!important}#title{padding-top:14px;padding-bottom:12px}#title nav button{min-height:44px;padding-top:6px;padding-bottom:6px}}
+
+/* Modes */
+#title #minfo{margin:2px 0 0;min-height:2.6em;font-size:16px;line-height:1.3;color:var(--dim)}
+#lesson{left:50%;top:104px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 26px 14px;background:#0c1215d9;text-align:center;transition:background .2s}#lesson b{font-size:34px}#lesson kbd{font:600 19px Barlow,sans-serif;background:var(--bone);color:#12181b;padding:1px 12px}#lesson.done{background:#2f6b4f}
+#clock{left:50%;top:20px;transform:translateX(-50%);text-align:center}#hud #clock b{font-size:72px;font-variant-numeric:tabular-nums}#hud #clock small{font-size:20px}#clock.low b{color:#ff8a5c}
+#rline{margin:-6px 0 18px;font-size:19px;color:var(--dim)}#rline:empty{display:none}#rline.best{color:#ffb27d}
+@media(max-height:560px){#title .lrobot{display:none}#title #minfo{min-height:0;max-width:90vw;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lesson{top:54px;padding:6px 16px 8px}#lesson b{font-size:24px}#hud #clock b{font-size:44px}}
+@media(max-width:640px){#lesson{width:88vw;top:170px}#clock{top:150px}}
+#title .lrobot{display:none}#title{overflow-y:auto;scrollbar-width:none}
+@media(max-height:820px){#title #mmeta{display:none}#title #minfo{min-height:0}}
+@media(max-width:640px){#title article #mline{display:none}}
