@@ -34,7 +34,7 @@ export class Giant {
   release() { this.held = false; }
   /** Position while being thrown: dragged in, hoisted, then swung forward. k runs 0..1. */
   carry(by, k) {
-    const a = by.yaw, lift = k < 0.35 ? 0 : smooth((k - 0.35) / 0.4), far = this.big ? lerp(by.extent(0) + 30, 40, lift) : lerp(by.extent(0) + 9, 37, lift), up = lift * (this.big ? 19 : 66); v1.set(by.pos.x + Math.sin(a) * far, by.pos.y + up, by.pos.z + Math.cos(a) * far); this.pos.lerpVectors(this.from, v1, smooth(Math.min(1, k / 0.25))); this.holdTilt = lift; this.grounded = true; this.vy = 0; this.vel.set(0, 0, 0); this.push.set(0, 0, 0);
+    const a = by.yaw, lift = k < 0.35 ? 0 : smooth((k - 0.35) / 0.4), far = this.big ? lerp(by.extent(0) + 30, 40, lift) : lerp(by.extent(0) + 9, 37, lift), up = lift * (this.big ? 19 : 66 * Math.max(1, by.k || 1)); v1.set(by.pos.x + Math.sin(a) * far, by.pos.y + up, by.pos.z + Math.cos(a) * far); this.pos.lerpVectors(this.from, v1, smooth(Math.min(1, k / 0.25))); this.holdTilt = lift; this.grounded = true; this.vy = 0; this.vel.set(0, 0, 0); this.push.set(0, 0, 0);
   }
   /** Shared motion step. Returns true when it handled the body (being carried). */
   slide(dt) {
@@ -54,15 +54,16 @@ export class Mech extends Giant {
   constructor(model, data, world, events) {
     super(); Object.assign(this, model); this.data = data; this.initGiant(world, events); this.act = null; this.guardS = 0; this.reelS = 0; this.fallDir = -1; this.limp = 0; this.out = {};
     this.cls = CLASSES[data.class]; this.t = tune(data); this.group = this.bones.root;
-    this.radius = 13;
+    this.k = this.rig.k || 1; this.wide = 12.5 * (this.rig.wide || 1) * (data.class === 'super' ? 1.16 : data.class === 'heavy' ? 1.08 : 1); this.radius = Math.min(17, this.wide + 0.5); this.gone = new Set();
     this.fuel = 1; this.fuelLock = 0; this.jet = 0; this.dashT = 0; this.dashCool = 0; this.dashDir = new THREE.Vector3(); this.crouch = 0; this.jumpWind = 0; this.time = 0; this.stepClock = 0; this.nextFoot = 0; this.lamps = true;
     this.feet = ['L', 'R'].map((s, i) => ({ s, side: i ? -1 : 1, pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), yaw: 0, fromYaw: 0, toYaw: 0, swing: -1, dur: 0.5, pitch: 0, lift: 6 }));
+    if (this.rig.legs4) this.feet.push(...this.feet.map((f, i) => ({ ...f, s: f.s + '2', back: true, pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3() })));
     const S = (f, z) => new Spring(f, z);
     this.sp = { drop: S(1.5, 0.42), leanX: S(1.0, 0.5), leanZ: S(1.0, 0.5), sway: S(1.5, 0.8), twist: S(1.25, 0.55), headY: S(1.7, 0.8), armLx: S(1.5, 0.85), armRx: S(1.5, 0.85), elL: S(1.5, 0.8), elR: S(1.5, 0.8), spread: S(1.2, 0.5), roll: S(1.4, 0.55) };
     this.group.rotation.order = 'YXZ'; this.place(0, 0, 0);
   }
-  get tall() { return this.fall > 0.5 ? 26 : 74; }
-  extent() { return 12.5; }
+  get tall() { return (this.fall > 0.5 ? 26 : 74) * this.k; }
+  extent() { return this.wide; }
   place(x, z, yaw = 0) {
     this.pos.set(x, this.world.groundAt(x, z, 1e9), z); this.vel.set(0, 0, 0); this.vy = 0; this.yaw = yaw; this.grounded = true; this.push.set(0, 0, 0); this.held = false; this.holdTilt = 0; this.fall = 0; this.limp = 0; this.dashT = 0; this.jet = 0; this.fuel = 1; for (const k in this.sp) this.sp[k].x = this.sp[k].v = 0; this.hipY = undefined;
     for (const f of this.feet) { this.home(f, f.pos); f.yaw = yaw + f.side * 0.13; f.swing = -1; f.pitch = 0; }
@@ -70,7 +71,7 @@ export class Mech extends Giant {
   }
   /** Where a foot wants to rest, in world space. */
   home(f, out, x = this.pos.x, z = this.pos.z, yaw = this.yaw) {
-    const c = Math.cos(yaw), s = Math.sin(yaw), ox = f.side * this.rig.stance, oz = f.side * 2.6;          // staggered fighting stance
+    const c = Math.cos(yaw), s = Math.sin(yaw), ox = f.side * this.rig.stance, oz = this.rig.legs4 ? (f.back ? -1 : 1) * this.rig.stride : f.side * 2.6 * this.k;          // staggered fighting stance
     out.set(x + ox * c + oz * s, 0, z - ox * s + oz * c); out.y = this.pos.y + this.rig.ankle; return out;
   }
 
@@ -125,13 +126,13 @@ export class Mech extends Giant {
     const [a, b] = this.feet, busy = a.swing >= 0 || b.swing >= 0;
     if (moving && this.dashT <= 0) {
       this.stepClock += dt / stepTime;
-      if (this.stepClock >= 1) { this.stepClock %= 1; const f = this.feet[this.nextFoot]; if (f.swing < 0) this.lift(f, stepTime * lerp(0.86, 1.05, running), sp, stepTime, running); this.nextFoot ^= 1; }
+      if (this.stepClock >= 1) { this.stepClock %= 1; const f = this.feet[this.nextFoot]; if (f.swing < 0) this.lift(f, stepTime * lerp(0.86, 1.05, running), sp, stepTime, running); const g = this.feet[2 + (this.nextFoot ^ 1)]; if (g && g.swing < 0) this.lift(g, stepTime * lerp(0.9, 1.08, running), sp, stepTime, running); this.nextFoot ^= 1; }
     } else {
       this.stepClock = 0.72;
       if (!busy) {                                                                                               // settle: fix whichever foot is furthest out of place
         let worst = null, d = 0;
         for (const f of this.feet) { const e = this.home(f, v1).distanceTo(f.pos) + Math.abs(wrapAngle(this.yaw - f.yaw)) * 9; if (e > d) { d = e; worst = f; } }
-        if (d > 5) { this.lift(worst, 0.5 * this.cls.step, sp, 0.5, 0); this.nextFoot = this.feet.indexOf(worst) ^ 1; }
+        if (d > 5) { this.lift(worst, 0.5 * this.cls.step, sp, 0.5, 0); this.nextFoot = (this.feet.indexOf(worst) & 1) ^ 1; }
       }
     }
     for (const f of this.feet) {
@@ -169,7 +170,7 @@ export class Mech extends Giant {
     s.twist.step(dt, -stagger * lerp(0.2, 0.34, fast) + clamp(this.yawRate * 0.16, -0.22, 0.22)); s.headY.step(dt, clamp(this.yawRate * 0.4, -0.55, 0.55) - s.twist.x * 0.8);
     // Hips: low and braced at rest, vaulting over the planted leg at speed. Never higher than the legs can reach.
     let hip = R.hipY - 3.1 - run * 1.5 - crouch + breathe * 0.12 + clamp(s.drop.x, -13, 1.6) - (this.grounded ? 0 : 0.6);
-    for (const [i, f] of this.feet.entries()) if (f.swing < 0 && this.grounded) { const [ox, oz] = i ? ro : lo, d = Math.hypot(ox - f.side * R.hipX - s.sway.x, oz), len = (R.thigh + R.shin) * 0.997; hip = Math.min(hip, 1 + R.ankle + (f.pos.y - R.ankle - this.pos.y) + Math.sqrt(Math.max(260, len * len - d * d))); }
+    for (const [i, f] of this.feet.entries()) if (f.swing < 0 && this.grounded) { const [ox, oz] = i > 1 ? off(f) : i ? ro : lo, d = Math.hypot(ox - f.side * R.hipX - s.sway.x, oz + (f.back ? 5 : 0)), len = (R.thigh + R.shin) * 0.997; hip = Math.min(hip, 1 + R.ankle + (f.pos.y - R.ankle - this.pos.y) + Math.sqrt(Math.max(260, len * len - d * d))); }
     hip -= (A.drop || 0) + reel * 2.5 + this.guardS * 2.5 + fell * 1.5 + Math.sin(clamp(this.rising || 0) * Math.PI) * 13;
     this.hipY = dt ? damp(this.hipY ?? hip, hip, 22, dt) : hip;
     b.hips.position.set(s.sway.x, this.hipY, -s.leanX.x * 9); b.hips.rotation.set(s.leanX.x * 0.45, -s.twist.x * 0.55, s.leanZ.x + s.roll.x);
@@ -187,6 +188,7 @@ export class Mech extends Giant {
     const curl = this.act ? 1.42 : lerp(0.55, 1.05, fast) + breathe * 0.04;
     for (const k of ['L', 'R']) { const m = k === 'L' ? -1 : 1; b['hand' + k].rotation.set(0.1, 0, m * 0.05); for (let i = 0; i < 3; i++) { b[`f${i}a${k}`].rotation.z = m * (curl + i * 0.06); b[`f${i}b${k}`].rotation.z = m * (curl * 1.15 + i * 0.05); } b['tha' + k].rotation.set(-0.5, 0, m * 0.55); b['thb' + k].rotation.set(0.35, 0, m * 0.4); }
 
+    this.flourish?.(dt, A, fast);
     this.group.updateMatrixWorld(true);
     this.poseArms(A);
     b.hips.getWorldQuaternion(qParent);
@@ -197,27 +199,27 @@ export class Mech extends Giant {
     const b = this.bones, R = this.rig, c = Math.cos(this.yaw), s = Math.sin(this.yaw), at = (x, y, z, out) => out.set(this.pos.x + x * c + z * s, this.pos.y + y, this.pos.z - x * s + z * c);
     for (const [k, m] of [['L', 1], ['R', -1]]) {
       const bend = v4;
-      if (this.guardS > 0.01) { at(m * 5.5, 68 - (this.reelS * 6), 19, v2); at(m * 0.55, -0.8, 0.1, bend).sub(this.pos); reach(b['arm' + k], b['fore' + k], R.upperArm, R.foreArm, v2, bend, this.guardS * 0.96); b.root.updateMatrixWorld(true); }
+      if (this.guardS > 0.01) { at(m * 5.5 * this.k, (68 - this.reelS * 6) * this.k, 19 * this.k, v2); at(m * 0.55, -0.8, 0.1, bend).sub(this.pos); reach(b['arm' + k], b['fore' + k], R.upperArm, R.foreArm, v2, bend, this.guardS * 0.96); b.root.updateMatrixWorld(true); }
       const l = A.limbs?.[k]; if (!l || l.w <= 0.001) continue; at(m * (l.pole === 'out' ? 1 : 0.55), l.pole === 'out' ? 0.12 : -1, l.pole === 'out' ? -0.35 : -0.25, bend).sub(this.pos);
-      if (l.tip === 'elbow') { b['arm' + k].getWorldPosition(v3); const d = v2.copy(l.p).sub(v3).setLength(R.upperArm); v3.add(d); v2.copy(v3).add(at(-m * 13, 2, -4, v1).sub(this.pos)); bend.copy(d); } else { b['arm' + k].getWorldPosition(v3); v2.copy(l.p).sub(v3); v2.setLength(Math.max(8, v2.length() - 4.4)).add(v3); }      // stop at the wrist, not the knuckles
+      if (l.tip === 'elbow') { b['arm' + k].getWorldPosition(v3); const d = v2.copy(l.p).sub(v3).setLength(R.upperArm); v3.add(d); v2.copy(v3).add(at(-m * 13, 2, -4, v1).sub(this.pos)); bend.copy(d); } else { b['arm' + k].getWorldPosition(v3); v2.copy(l.p).sub(v3); v2.setLength(Math.max(8, v2.length() - 4.4 * (R.hand || 1))).add(v3); }      // stop at the wrist, not the knuckles
       reach(b['arm' + k], b['fore' + k], R.upperArm, R.foreArm, v2, bend, l.w); b['hand' + k].rotation.set(0, 0, 0); b.root.updateMatrixWorld(true);
     }
   }
   /** Legs without ground under them: on its back, or hoisted in the air. */
   limpLeg(f, k) { const b = this.bones, w = Math.sin(this.time * 3 + f.side) * 0.06 * (1 - this.limp), r = this.rising || 0; b['thigh' + f.s].rotation.set(-0.25 * k - (f.side > 0 ? 0.35 : 0.08) - r * 0.5 + w, 0, f.side * 0.16); b['shin' + f.s].rotation.set(0.3 + (f.side > 0 ? 0.45 : 0.1) + r * 0.7, 0, 0); b['foot' + f.s].rotation.set(0.25, 0, 0); this.home(f, f.pos); f.swing = -1; f.yaw = this.yaw + f.side * 0.13; }
   /** World position of whatever is doing the hitting. */
-  tip(limb, out) { const b = this.bones, k = { L: ['handL', -4.5], R: ['handR', -4.5], KL: ['footL', -4], KR: ['footR', -4], B: ['clavL', 0] }[limb] || ['chest', 6]; return out.set(0, k[1], limb[0] === 'K' ? 4 : 0).applyMatrix4(b[k[0]].matrixWorld); }
-  point(aim, out) { const b = this.bones, k = { head: ['head', 2.5, 2], chest: ['chest', 9, 5], gut: ['spine', 1.5, 4], shin: ['shinL', -9, 3] }[aim] || ['chest', 8, 5]; return out.set(0, k[1], k[2]).applyMatrix4(b[k[0]].matrixWorld); }
+  tip(limb, out) { const b = this.bones, q = this.rig.hand || 1, k = { L: ['handL', -4.5 * q], R: ['handR', -4.5 * q], KL: ['footL', -4], KR: ['footR', -4], B: ['clavL', 0], H: ['head', 3], T: ['t4', 0] }[limb] || ['chest', 6]; return out.set(0, k[1], limb[0] === 'K' ? 4 : limb === 'H' ? 5 * this.k : 0).applyMatrix4(b[k[0]].matrixWorld); }
+  point(aim, out) { const b = this.bones, k = { head: ['head', 2.5, 2], chest: ['chest', 9, 5], gut: ['spine', 1.5, 4], shin: ['shinL', -9, 3] }[aim] || ['chest', 8, 5]; if (aim === 'head' && this.gone.has('head')) { k[0] = 'neck'; } return out.set(0, k[1] * this.k, k[2] * this.k).applyMatrix4(b[k[0]].matrixWorld); }
   solveLeg(f, dt, air) {
     const b = this.bones, R = this.rig, th = b['thigh' + f.s], sh = b['shin' + f.s], ft = b['foot' + f.s], hip = th.getWorldPosition(v1), yaw = lerp(this.yaw, this.yaw + wrapAngle(f.yaw - this.yaw), 0.6);
     if (air) {                                                                                                     // legs trail in flight and reach for the ground on the way down
-      const tuck = clamp(this.vy / 45, -0.4, 1), c = Math.cos(this.yaw), s = Math.sin(this.yaw), ox = f.side * 7.4, oz = f.side * 4 - 3 - tuck * 6 - clamp(this.speed / 50) * 6;
+      const tuck = clamp(this.vy / 45, -0.4, 1), c = Math.cos(this.yaw), s = Math.sin(this.yaw), ox = f.side * R.stance * 0.78, oz = (R.legs4 ? (f.back ? -1 : 1) * R.stride * 0.8 : f.side * 4) - 3 - tuck * 6 - clamp(this.speed / 50) * 6;
       v2.set(this.pos.x + ox * c + oz * s, this.pos.y + R.ankle + 2 + Math.max(0, tuck) * 2 + f.side * 1.2, this.pos.z - ox * s + oz * c); f.pos.lerp(v2, dt ? 1 - Math.exp(-9 * dt) : 1); if (dt) f.pos.y += this.vy * dt * 0.85; f.pitch = damp(f.pitch, 0.5, 6, dt); f.yaw = this.yaw + f.side * 0.1;
     }
     const kick = this.act?.limbs?.['K' + f.s]; let pitch = f.pitch; const target = v2.copy(f.pos); if (kick?.w > 0) { v3.copy(kick.p); if (kick.tip === 'knee') { v3.set(Math.sin(this.yaw) * 6, -15, Math.cos(this.yaw) * 6).add(kick.p); } else { v3.x -= Math.sin(this.yaw) * 5; v3.z -= Math.cos(this.yaw) * 5; } target.lerp(v3, kick.w); pitch = lerp(pitch, kick.pitch, kick.w); }
     const d = v3.subVectors(target, hip), max = (R.thigh + R.shin) * 0.9995, len = clamp(d.length(), 9, max); d.normalize();
     const knee = Math.acos(clamp((R.thigh ** 2 + len ** 2 - R.shin ** 2) / (2 * R.thigh * len), -1, 1));
-    const front = v4.set(Math.sin(yaw + f.side * 0.1), 0.0001, Math.cos(yaw + f.side * 0.1));
+    const front = R.legs4 ? v4.set(f.pos.x - hip.x, 0.0001, f.pos.z - hip.z).normalize() : v4.set(Math.sin(yaw + f.side * 0.1), 0.0001, Math.cos(yaw + f.side * 0.1));
     aim(d, front, q1); X.set(1, 0, 0).applyQuaternion(q1);                                                         // bend plane axis
     const td = Z.copy(d).applyAxisAngle(X, -knee).clone(), kneePos = td.clone().multiplyScalar(R.thigh).add(hip), sd = d.multiplyScalar(len).add(hip).sub(kneePos).normalize();
     aim(td, front, q1); th.quaternion.copy(q2.copy(qParent).invert()).multiply(q1);
@@ -227,7 +229,7 @@ export class Mech extends Giant {
   }
   aimRams() {
     M.copy(this.group.matrixWorld).invert();
-    for (const r of this.rams) {
+    for (const r of this.rams) { if (r.off) continue;
       const a = v1.copy(r.pa).applyMatrix4(r.a.matrixWorld).applyMatrix4(M), c = v2.copy(r.pb).applyMatrix4(r.b.matrixWorld).applyMatrix4(M), d = v3.subVectors(c, a), l = d.length(), sl = Math.min(l * 0.6, l);
       d.divideScalar(l || 1); q1.setFromUnitVectors(UP, d);
       r.sleeve.position.copy(a).addScaledVector(d, sl / 2); r.sleeve.scale.y = sl; r.sleeve.quaternion.copy(q1); r.rod.position.copy(a).addScaledVector(d, l / 2); r.rod.scale.y = l; r.rod.quaternion.copy(q1); r.sleeve.updateMatrixWorld(); r.rod.updateMatrixWorld();

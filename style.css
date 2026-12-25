@@ -15,10 +15,10 @@ button:hover{background:#2f3f47}.go{background:var(--rust);font-size:28px;color:
 #loading{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:var(--ink);z-index:9;transition:opacity .8s}#loading.out{opacity:0;pointer-events:none}
 #loading p{font-size:84px}#loading div{height:5px;background:var(--slate)}#loading i{display:block;height:100%;width:0;background:var(--rust);transition:width .2s}
 
-#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,4.5vw,64px);pointer-events:none;background:linear-gradient(90deg,#0c1215d9,#0c121573 38%,#0c121500 62%)}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(14px,4.4vh,60px) clamp(18px,4.5vw,64px);gap:10px;pointer-events:none;background:linear-gradient(90deg,#0c1215d9,#0c121573 38%,#0c121500 62%)}
 #title>*{pointer-events:auto;max-width:430px}
-#title h1{font-size:clamp(76px,17vh,190px);letter-spacing:-.01em}#title header p{margin:14px 0 0;font-size:21px}
-#title h2{font-size:38px}#title article p{margin:8px 0;color:var(--dim)}
+#title h1{font-size:clamp(60px,13vh,170px);letter-spacing:-.01em}#title header p{margin:14px 0 0;font-size:21px}
+#title h2{font-size:38px}#title article p{margin:4px 0;line-height:1.3;color:var(--dim)}
 dl{margin:12px 0}#mstats div,.rs div{display:grid;grid-template-columns:64px 1fr 22px;align-items:center;gap:10px;font-size:16px}
 dd{margin:0}#mstats i,.rs i{display:block;height:7px;background:linear-gradient(90deg,var(--bone) var(--v),#ffffff26 var(--v))}
 nav,.row{display:flex;flex-wrap:wrap;gap:10px}
@@ -56,3 +56,11 @@ label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:14px;m
 /* Destruction */
 #prompt{position:absolute;left:50%;bottom:17%;margin:0;transform:translateX(-50%);opacity:0;transition:opacity .18s;font-size:20px;font-weight:600;background:#0c1215c7;padding:8px 16px 8px 10px;white-space:nowrap}#prompt.on{opacity:1}#prompt kbd{display:inline-block;min-width:26px;padding:0 6px;margin:0 6px 0 4px;text-align:center;font:600 18px Barlow,sans-serif;background:var(--bone,#e8dfcc);color:#12181b}
 .touching #prompt kbd{display:none}.touching #prompt{bottom:auto;top:26%}
+
+/* Robot picker, limb status, blindness */
+.swap{display:flex;align-items:center;gap:10px}.swap h2{flex:1}.swap button{font:900 34px/1 Shoulders,sans-serif;padding:0 0 4px;min-width:46px;min-height:46px}#title article #mpowers{color:var(--bone);margin:0}
+.limbs{list-style:none;margin:9px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:3px 12px;font-size:14px}.limbs li{opacity:.85}.limbs .hurt{color:#ffb27d;opacity:1}.limbs .gone{color:#ff8a6a;text-decoration:line-through;opacity:.75}.foe .limbs{justify-content:flex-end}
+#hud>#veil{inset:0;opacity:0;transition:opacity .45s}#veil.on{opacity:1}#veil.dark{background:radial-gradient(circle at 50% 55%,#05070899 0,#050708f5 46%)}#veil.white{background:radial-gradient(circle at 50% 50%,#fff8e6f2 0,#fff3d0b0 60%)}
+@media(max-height:560px){#title article #mpowers{display:none}.touching .limbs{display:none}}@media(max-width:640px){.limbs{display:none}}
+#title #mstats{margin:7px 0}#title #mstats div{line-height:1.25}#title .pick{gap:6px}
+@media(max-height:820px){#title h1{font-size:clamp(54px,11vh,90px)}#title header p{display:none}}

@@ -1,3 +1,4 @@
+import { TRIM } from './trim.js';
 // Weight class decides what a body can physically do. Everything else is per machine.
 // Kicks need balance on one leg: only frames light enough to recover get them.
 export const CLASSES = {
@@ -13,10 +14,11 @@ export const STAT_BUDGET = 30;
 
 /** Turns ratings and class into the numbers the simulation uses. */
 export function tune(f) {
-  const c = CLASSES[f.class], s = f.stats;
+  const c = CLASSES[f.class], s = f.stats, trim = TRIM[f.id] || 1;
   return {
-    hull: 700 + s.armor * 90,
-    damage: 0.7 + s.power * 0.06,
+    hull: Math.round((890 + s.armor * 56) * trim * (f.boss ? 1.15 : 1)),
+    damage: (0.84 + s.power * 0.033) * trim,
+    tempo: 0.88 + s.speed * 0.022,
     walk: 15 + s.speed * 1.5,
     run: 30 + s.speed * 3.2,
     accel: 20 * c.accel,

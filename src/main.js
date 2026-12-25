@@ -3,12 +3,10 @@ import { View } from './render/view.js';
 import { Atmosphere, WEATHER } from './render/atmosphere.js';
 import { Effects } from './render/effects.js';
 import { City } from './world/city.js';
-import { buildMeridian } from './mech/meridian.js';
 import { wetness } from './mech/materials.js';
-import { Mech } from './mech/mech.js';
 import { Wreckage } from './render/wreckage.js';
 import { Duel } from './combat/duel.js';
-import { ROBOTS } from './data/robots.js';
+import { FIGHTERS } from './combat/cast.js';
 import { Input } from './core/input.js';
 import { Sound } from './core/audio.js';
 import { loadSettings, saveSettings } from './core/settings.js';
@@ -25,36 +23,35 @@ async function boot() {
   await Promise.race([document.fonts.load('900 40px "Shoulders"').then(async (f) => { if (f[0]) { const a = new FontFace('Big Shoulders Display', 'url(vendor/fonts/big-shoulders-display-latin-900-normal.woff2)', { weight: '900' }); await a.load(); document.fonts.add(a); } }).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   await progress(8); const view = new View($('stage'), settings.quality), { scene, camera, rig } = view, sound = new Sound();
   await progress(20, 'Raising the city'); const city = new City(scene);
-  await progress(55, 'Bolting on armour'); const mech = new Mech(buildMeridian(), ROBOTS[0], city, {}); scene.add(mech.group);
-  await progress(75, 'Rolling in the weather'); const fx = new Effects(scene), air = new Atmosphere(view.renderer, scene, view.q);
+  await progress(55, 'Bolting on armour');   await progress(75, 'Rolling in the weather'); const fx = new Effects(scene), air = new Atmosphere(view.renderer, scene, view.q);
   const wreck = new Wreckage(scene, fx, city.chunkGeo, settings.quality === 'low' ? 900 : 2200), detail = () => city.crowd.setCount({ low: 160, medium: 300, high: 420 }[settings.quality] || 300); detail();
-  const beams = headlamps(mech); let state = 'title', crushed = 0, time = 0, steam = 0, hintT = 0, still = 0;
+  const beams = headlamps(); let mech = null, state = 'title', crushed = 0, time = 0, steam = 0, hintT = 0, still = 0;
 
   const weather = (name) => { const p = air.set(name); city.mood(p, air.env.texture); fx.mood(p); wetness.value = p.wet; view.renderer.toneMappingExposure = p.exposure; for (const b of beams.cones) b.material.uniforms.k.value = 0.05 + p.night * 0.11; };
-  weather(settings.weather);
   const near = (p) => clamp(1.25 - camera.position.distanceTo(p) / 230, 0.15, 1);
-  mech.events = {
+  const events = {
     footfall(m, p, w, jump, size) {
-      const y = p.y - (m.big ? 0 : m.rig.ankle), on = y < 1, s = on ? city.shock(p.x, p.z, w * 0.9, size) : { crushed: [], lamps: 0 }; fx.puff(p.x, Math.max(0, y), p.z, 0.55 * w, 8); if (w > 0.75 && !jump) fx.crack(p.x, Math.max(0, y), p.z, 15 + w * 9);
+      const y = p.y - (m.big ? 0 : m.rig.ankle), on = y < 1, s = on ? city.shock(p.x, p.z, w * 0.9, size) : { crushed: [], lamps: 0 }; if (m.k > 1.3) w *= 1.35; fx.puff(p.x, Math.max(0, y), p.z, 0.55 * w, 8); if (w > 0.75 && !jump) fx.crack(p.x, Math.max(0, y), p.z, 15 + w * 9);
       rig.shake(0.36 * w * near(p) * m.cls.shake); sound.footfall(w); crush(s);
     },
     land(m, k) { const p = m.pos; fx.puff(p.x, p.y, p.z, 1.5 * k, 15); fx.ring(p.x, p.y, p.z, 85 * k, 0.45); fx.crack(p.x, p.y, p.z, 62 * k); if (p.y < 1) crush(city.shock(p.x, p.z, 1.6 * k, 17)); rig.shake(0.95 * k); sound.land(); },
     jetStart() { sound.ignite(); rig.shake(0.22); },
     bump(m, v) { const x = m.pos.x + Math.sin(m.yaw) * 11, z = m.pos.z + Math.cos(m.yaw) * 11; for (const h of [38, 55, 64]) fx.sparks(x, m.pos.y + h, z, 9, [-Math.sin(m.yaw), 0.4, -Math.cos(m.yaw)], 34); fx.puff(x, m.pos.y + 30, z, 0.5, 10); rig.shake(0.4); sound.crunch(); sound.footfall(0.8); },
   };
-  const duel = new Duel({ wreck, scene, city, fx, sound, rig, player: mech, playerEvents: mech.events, crush: (s) => crush(s), onEnd: (win, r) => { go('result'); ui.result(win, duel.B.data.name, r); } });
+  const duel = new Duel({ wreck, scene, city, fx, sound, rig, player: null, playerEvents: events, crush: (s) => crush(s), onEnd: (win, r) => { go('result'); ui.result(win, duel.B.data.name, r); } });
   function crush(s) { crushed += s.crushed.length; for (const c of s.crushed) fx.sparks(c.x, 1, c.z, 22, [0, 0.9, 0], 30); if (s.lamps) fx.sparks(mech.pos.x, 5, mech.pos.z, 12, [0, 1, 0], 26); if (s.crushed.length || s.lamps) sound.crunch(); }
 
   const input = new Input($('stage')); input.bindTouch($('touch')); const coarse = matchMedia('(pointer: coarse)').matches;
   const go = (s) => { state = s; const play = s === 'play'; input.enabled = play; $('title').hidden = s !== 'title'; $('hud').hidden = s === 'title' || s === 'result'; if (s !== 'result' && $('result').open) $('result').close(); if (s === 'result') input.release(); $('touch').hidden = !(play && coarse); document.body.classList.toggle('touching', coarse); if (s === 'pause') { input.release(); $('pause').showModal(); } else if ($('pause').open) $('pause').close(); sound.setPaused(s === 'pause'); };
   const ui = new UI(settings, {
     click() { sound.start(); sound.setVolume(settings.volume); sound.ui(); },
-    deploy() { duel.start($('foe').value, $('skill').value); crushed = 0; rig.yaw = 0; rig.pitch = 0.02; rig.look.copy(mech.pos).setY(47); rig.mode = 0; rig.idle = 0; hintT = 14; ui.hint(coarse ? '' : duel.solo ? 'Sprint through walls, punch them, or face a building and press U to tear it up. Esc shows every move' : 'J punch, K heavy, L kick, F block, U grab, 1 2 3 powers. Esc shows every move'); if (duel.solo) sound.horn(); go('play'); document.activeElement?.blur(); },
+    deploy() { duel.start($('foe').value, $('skill').value); crushed = 0; rig.yaw = 0; rig.pitch = 0.02; rig.look.copy(mech.pos).setY(47); rig.mode = 0; rig.idle = 9; rig.side = null; rig.cur = 1; hintT = 14; ui.hint(coarse ? '' : duel.solo ? 'Sprint through walls, punch them, or face a building and press U to tear it up. Esc shows every move' : 'J punch, K heavy, L kick, F block, U grab, 1 2 3 powers. Esc shows every move'); if (duel.solo) sound.horn(); go('play'); document.activeElement?.blur(); },
+    robot(id) { settings.robot = id; saveSettings(settings); choose(id); },
     resume() { go('play'); }, quit() { duel.end(); mech.place(0, 0, 0); go('title'); },
     setting(k) { if (k === 'quality') { view.setQuality(settings.quality); detail(); air.setQuality(view.q); } if (k === 'weather') weather(settings.weather); if (k === 'volume') sound.setVolume(settings.volume); },
   });
 
-  duel.ui = ui;
+  duel.ui = ui; const choose = (id) => { mech = duel.pilot(FIGHTERS[id]?.kind === 'robot' ? id : 'meridian'); beams.attach(mech); weather(settings.weather); if (state === 'title') mech.place(0, 0, 0); }; choose(settings.robot); ui.pilot(mech.data);
   function tick(real) {
     let dt = real; const inp = input.poll(real), hit = (a) => inp.pressed.has(a);
     if (state === 'play' && (hit('pause') || hit('blur'))) go('pause');
@@ -75,7 +72,7 @@ async function boot() {
     else { for (let i = 0; i < n; i++) { mech.update(dt / n, cmd); cmd = { ...cmd, ...once }; } mech.pose(dt); mech.glow(time); }
     beams.update(mech.lamps); city.update(dt, duel.active ? duel.bodies : [], mech.pos);
     for (const m of duel.bodies) if (m.jets && m.jet > 0.08) for (const [bone, p] of m.jets) { const w = p.clone().applyMatrix4(m.bones[bone].matrixWorld), d = new THREE.Vector3(0, -1, -0.32).transformDirection(m.bones[bone].matrixWorld); fx.jet(w, d, m.jet, dt); }
-    if ((steam -= dt) <= 0) { steam = 0.16; const s = Math.random() < 0.5 ? 1 : -1; fx.steam(new THREE.Vector3(s * 5.9, 18, -8).applyMatrix4(mech.bones.chest.matrixWorld)); }
+    if ((steam -= dt) <= 0) { steam = 0.16; const s = Math.random() < 0.5 ? 1 : -1; fx.steam(new THREE.Vector3(s * 5.9, 18 * mech.k, -8).applyMatrix4(mech.bones.chest.matrixWorld)); }
     fx.update(dt, mech.jet);
     if (state === 'title') rig.orbit(dt, mech.pos, time); else { rig.carry += ((duel.A?.prop ? 1 : 0) - rig.carry) * Math.min(1, real * 3); rig.follow(real, mech, inp, city, settings, duel.lock ? duel.foe : null); if (duel.active && duel.intro > 0) { duel.introCamera(camera); rig.applyShake(0); } }
     city.reveal(state === 'title' || rig.mode === 2 ? null : mech, state === 'title' ? null : duel.foe && !duel.B.hidden ? duel.foe : null);
@@ -87,16 +84,16 @@ async function boot() {
   const frame = (now) => { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (state === 'pause') { const esc = input.poll(0).pressed.has('pause'); if (esc) go('play'); else if (still++ > 1) return; } else still = 0; if (raw < 0.5) view.pace(raw); tick(Math.min(raw, 0.066)); view.render(time); };
   if (!manual) requestAnimationFrame(frame);
   // Hook for automated checks: advance time by hand and read state.
-  window.ironwake = { duel, view, city, mech, fx, rig, input, air, weather, tick, render: () => view.render(time), get state() { return state; }, get crushed() { return crushed; }, step(sec, dt = 1 / 60) { for (let t = 0; t < sec - 1e-6; t += dt) tick(dt); } };
+  window.ironwake = { duel, view, city, get mech() { return mech; }, choose, fx, rig, input, air, weather, tick, render: () => view.render(time), get state() { return state; }, get crushed() { return crushed; }, step(sec, dt = 1 / 60) { for (let t = 0; t < sec - 1e-6; t += dt) tick(dt); } };
 }
 
 /** Shoulder lamps: soft additive cones, no real light cost. */
-function headlamps(mech) {
+function headlamps() {
   const cones = [], g = new THREE.CylinderGeometry(0.6, 15, 95, 28, 1, true).translate(0, -47.5, 0);
   for (const s of [1, -1]) {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { k: { value: 0.1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float y; varying vec3 n, v; void main(){ y = -position.y / 95.; n = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.); v = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float y; varying vec3 n, v; uniform float k; void main(){ float e = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(vec3(1., .88, .66), k * pow(e, 2.) * pow(1. - y, 2.2)); }' }));
-    m.position.set(s * 10, 14.5, 4.4); m.rotation.set(-1.28, 0, s * 0.07); m.renderOrder = 4; mech.bones.chest.add(m); cones.push(m);
+    m.rotation.set(-1.28, 0, s * 0.07); m.renderOrder = 4; m.userData.s = s; cones.push(m);
   }
-  return { cones, update(on) { for (const c of cones) c.visible = on; mech.mats.lamp.color.copy(mech.mats.lamp.userData.base).multiplyScalar(on ? 1 : 0.05); } };
+  let mech; return { cones, attach(m) { mech = m; const [x, y, z] = m.lampAt || [10, 14.5, 4.1]; for (const c of cones) { c.position.set(c.userData.s * x, y, z + 0.3); m.bones.chest.add(c); } }, update(on) { for (const c of cones) c.visible = on; mech.mats.lamp.color.copy(mech.mats.lamp.userData.base).multiplyScalar(on ? 1 : 0.05); } };
 }
 boot().catch((e) => { console.error(e); $('loading').hidden = false; $('loading').classList.remove('out'); $('loadnote').textContent = 'This browser could not start the 3D view. It needs WebGL 2.'; });

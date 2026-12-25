@@ -1,0 +1,16 @@
+// Draws chosen fighters on the plaza. Usage: node tools/lineup.mjs <outDir> id,id [pose seconds]. VIEW=front|side|back
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
+const { chromium } = createRequire(import.meta.url)('playwright'), [,, out, ids, act] = process.argv, port = +(process.env.PORT || 4480), srv = spawn('node', ['serve.mjs', '--port', String(port)], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 500));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let bad = 0;
+try {
+  const p = await b.newPage({ viewport: { width: 520, height: 600 } }); p.on('pageerror', (e) => { console.log('ERR', e.stack.slice(0, 600)); bad++; }); p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 900)); });
+  await p.goto(`http://127.0.0.1:${port}/?manual&q=${process.env.Q || 'medium'}&w=${process.env.W || 'dawn'}`); await p.waitForFunction(() => { if (/could not start/.test(document.getElementById('loadnote')?.textContent)) throw Error('boot failed'); return window.ironwake; }, null, { timeout: 30000 }); await p.evaluate(() => { document.getElementById('title').hidden = true; ironwake.city.reveal(null, null); });
+  for (const id of ids.split(',')) for (const view of (process.env.VIEW || 'front').split(',')) {
+    const r = await p.evaluate(async ([id, view, act]) => {
+      const g = ironwake, { makeBody } = await import('./src/combat/cast.js'), t = performance.now(), { body } = window.L?.id === id ? window.L : makeBody(id, g.city, {}); const ms = performance.now() - t; if (window.L && window.L.id !== id) g.view.scene.remove(window.L.body.group); window.L = { id, body }; g.mech.group.visible = false; g.view.scene.add(body.group); body.place(0, 0, 0); g.city.update(0, [], body.pos);
+      const { Motion } = await import('./src/combat/motion.js'), { STRIKES } = await import('./src/data/moves.js'); body.act = null; const [move, at] = (act || '').split(':'); for (let i = 0; i < 40; i++) { body.update(1 / 60, { mx: 0, mz: move === 'walk' ? 1 : 0, run: false }); body.pose(1 / 60); }
+      if (STRIKES[move]) { const s = STRIKES[move], c = { body, state: 'strike', cur: s, t: 0, lost: () => false, foe: { body } }, m = new Motion(c, (aim, o) => o.set(body.pos.x + 0, { head: 62, chest: 50, gut: 38, shin: 12 }[aim] * (body.k || 1), body.pos.z + 34 * (body.k || 1))); for (; c.t < +at; c.t += 1 / 60) { body.act = m.sample(1 / 60); body.update(1 / 60, { mx: 0, mz: 0, locked: true, root: { x: 0, z: 0 } }); body.pose(1 / 60); } }
+      body.glow(1.2); const c = g.view.camera, h = 44 * (body.k || 1), a = { front: 0.5, side: 1.5, back: 2.7 }[view], d = (body.big ? 175 : 165) * Math.max(0.95, body.k || 1); c.fov = 36; c.updateProjectionMatrix(); c.position.set(body.pos.x + Math.sin(a) * d, h * 0.9 + 14, body.pos.z + Math.cos(a) * d); c.lookAt(body.pos.x, h, body.pos.z); g.render(); return { ms: Math.round(ms), tris: Math.round(body.info.tris), meshes: body.info.meshes };
+    }, [id, view, act]); await p.screenshot({ path: `${out}/m-${id}-${view}.png` }); console.log(id, JSON.stringify(r));
+  }
+} catch (e) { console.log('FAIL', e.message.slice(0, 700)); bad++; } finally { await b.close(); srv.kill(); process.exit(bad ? 1 : 0); }

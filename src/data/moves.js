@@ -22,6 +22,20 @@ export const STRIKES = {
   'low sweep': st('KR', [0.32, 0.18, 0.12, 0.46], 34, { W: [-23, 9, -4], M: [-23, 7, 24], F: [22, 0, 2], aim: 'shin', reach: 30, ideal: 17, lunge: 6, poise: 55, launch: 5, low: true, arc: 1.2, body: [{ twist: -0.5, drop: 10, lean: 0.2 }, { twist: 0.7, drop: 13, lean: 0.24 }] }),
   'axe kick': st('KR', [0.52, 0.16, 0.16, 0.6], 74, { W: [-7, 80, 25], F: [0, -26, 0], reach: 31, ideal: 20, lunge: 8, poise: 48, launch: 6, shock: 0.8, body: [{ lean: -0.36 }, { lean: 0.22, drop: 5 }] }),
   'flying knee': st('KR', [0.17, 0.18, 0.16, 0.42], 56, { W: [-6, 22, -6], F: [0, 10, 5], tip: 'knee', aim: 'chest', reach: 20, ideal: 2, lunge: 40, hop: 21, air: true, poise: 36, launch: 13, push: 30, body: [{ lean: 0.24, drop: 4 }, { lean: -0.12, twist: 0.3 }] }),
+  // ---- heavy frames: no kicks, so the weight comes down instead
+  'double hammer': st('R', [0.56, 0.18, 0.22, 0.6], 86, { W: [-8, 92, -12], M: [-8, 98, 18], F: [2, -20, 0], both: true, span: 12, poise: 56, launch: 10, push: 22, armor: true, shock: 1.1, body: [{ lean: -0.36, drop: 1 }, { lean: 0.58, drop: 10 }] }),
+  'ground pound': st('R', [0.6, 0.16, 0.24, 0.6], 64, { W: [-10, 88, 6], T: [-9, 5, 26], F: [0, 0, 0], both: true, span: 18, reach: 34, ideal: 18, lunge: 4, arc: 3.2, low: true, aim: 'shin', poise: 60, launch: 14, push: 26, armor: true, shock: 1.6, body: [{ lean: -0.3, drop: 0 }, { lean: 0.95, drop: 17 }] }),
+  headbutt: st('H', [0.3, 0.12, 0.1, 0.36], 44, { reach: 18, ideal: 3, lunge: 18, poise: 34, push: 20, body: [{ lean: -0.4, drop: 2 }, { lean: 0.66, drop: 5 }] }),
+  // ---- upright kaiju
+  swipe: st('R', [0.34, 0.16, 0.12, 0.42], 40, { W: [-30, 66, -4], M: [-34, 60, 30], F: [24, -14, 0], pole: 'out', reach: 27, lunge: 18, ideal: 10, arc: 1.1, poise: 22, push: 18, turn: 1, aim: 'chest', body: [{ twist: -0.7, side: -0.06, jaw: 0.3 }, { twist: 0.85, lean: 0.2, drop: 3, jaw: 0.7 }] }),
+  'back swipe': st('L', [0.3, 0.16, 0.12, 0.44], 42, { W: [30, 62, -4], M: [34, 58, 30], F: [-24, -10, 0], pole: 'out', reach: 27, lunge: 18, ideal: 10, arc: 1.1, poise: 22, push: 18, turn: -1, aim: 'chest', body: [{ twist: 0.7, side: 0.06, jaw: 0.3 }, { twist: -0.85, lean: 0.2, drop: 3, jaw: 0.7 }] }),
+  maul: st('R', [0.56, 0.18, 0.2, 0.62], 76, { W: [-14, 92, -10], M: [-12, 96, 22], F: [2, -24, 0], both: true, span: 16, lunge: 20, poise: 50, launch: 9, push: 20, armor: true, shock: 1.1, body: [{ lean: -0.36, jaw: 1 }, { lean: 0.56, drop: 10, jaw: 0.5 }] }),
+  'lunging bite': st('H', [0.42, 0.14, 0.2, 0.5], 54, { reach: 22, ideal: 3, lunge: 32, poise: 28, push: 16, body: [{ lean: -0.26, neck: -0.4, jaw: 1, drop: 3 }, { lean: 0.6, neck: 0.3, jaw: 0, drop: 6 }] }),
+  gore: st('H', [0.5, 0.2, 0.18, 0.6], 66, { reach: 22, ideal: 0, lunge: 44, poise: 48, launch: 16, push: 36, armor: true, aim: 'gut', body: [{ lean: 0.5, neck: 0.5, drop: 8 }, { lean: 0.3, neck: -0.6, drop: 4 }] }),
+  stomp: st('KR', [0.5, 0.18, 0.18, 0.58], 58, { W: [-8, 34, 16], T: [-7, 6, 24], F: [0, 0, 0], reach: 26, ideal: 12, lunge: 8, low: true, aim: 'shin', poise: 44, launch: 9, push: 20, arc: 1.6, shock: 1.3, body: [{ lean: -0.2 }, { lean: 0.28, drop: 5 }] }),
+  'tail lash': st('T', [0.44, 0.3, 0.18, 0.56], 54, { reach: 40, ideal: 24, lunge: 0, arc: 3.2, push: 40, poise: 34, launch: 8, aim: 'gut', spin: true, body: [{ twist: 0.4, tail: 0.9, drop: 5, lean: 0.2 }, { twist: -0.3, tail: -0.9, drop: 5, lean: 0.26 }] }),
+  pounce: st('B', [0.5, 0.42, 0.18, 0.66], 74, { reach: 22, ideal: 0, lunge: 58, hop: 20, air: true, poise: 50, push: 30, launch: 10, armor: true, aim: 'chest', shock: 1.2, body: [{ lean: 0.4, drop: 13, jaw: 0.4 }, { lean: 0.5, drop: 2, jaw: 1 }] }),
+  talon: st('KR', [0.24, 0.16, 0.12, 0.44], 48, { W: [-7, 36, 6], M: [-9, 56, 22], F: [2, -14, 4], reach: 32, ideal: 20, lunge: 20, hop: 16, air: true, poise: 28, push: 26, launch: 9, aim: 'chest', body: [{ lean: 0.2, drop: 5 }, { lean: -0.4, jaw: 1 }] }),
   // ---- with a torn-up building overhead. T = fixed end point in own space, span = hand spacing
   'building smash': st('R', [0.46, 0.2, 0.22, 0.6], 92, { prop: 'smash', W: [-13, 92, -16], M: [-13, 104, 16], T: [-13, 52, 27], F: [0, -10, 0], span: 26, both: true, reach: 38, ideal: 26, lunge: 16, arc: 1, poise: 80, launch: 12, push: 28, armor: true, shock: 1.3, body: [{ lean: -0.34, drop: 1 }, { lean: 0.5, drop: 9 }] }),
   'building hurl': st('R', [0.42, 0.18, 0.16, 0.5], 84, { prop: 'hurl', W: [-13, 88, -18], M: [-13, 102, 6], T: [-13, 82, 24], F: [0, -14, 6], span: 26, both: true, lunge: 5, ideal: 0, body: [{ lean: -0.4, drop: 3 }, { lean: 0.42, drop: 5 }] }),
@@ -43,22 +57,13 @@ export const RUBBLE = { cell: 3.4, cap: 72, floor: 22 };
 
 export const BASE_STRIKES = ['jab', 'cross', 'hook', 'uppercut', 'body blow', 'overhead slam', 'elbow', 'shoulder charge', 'backhand'];
 export const KICK_STRIKES = ['front kick', 'roundhouse', 'low sweep', 'axe kick', 'flying knee'];
-export const HEAVY_STRIKES = ['double-fist hammer', 'ground pound', 'bear hug', 'headbutt'];          // animated in Phase 4 with the first heavy frame
+export const HEAVY_STRIKES = ['double hammer', 'ground pound', 'headbutt'];
 export const KAIJU_STRIKES = ['claw rake', 'claw rake back', 'bite', 'plough toss', 'tail whip', 'ram', 'body slam'];
-
-/** Powers: cost in reactor energy. fire = when it goes off, end = full length. */
-export const POWERS = {
-  tether: { label: 'Gravity tether', cost: 28, fire: 0.42, end: 1.15, range: 210, dmg: 18, cool: 3 },
-  noonbreak: { label: 'Noonbreak', cost: 55, fire: 0.85, stop: 2.45, end: 2.95, range: 260, dmg: 13, cool: 6 },
-  orbit: { label: 'Orbit slam', cost: 42, fire: 1.35, end: 2.1, range: 60, dmg: 118, cool: 5 },
-  burrow: { label: 'Burrow charge', cost: 40, dive: 0.7, speed: 66, max: 2.6, tell: 0.42, range: 19, end: 0.9, dmg: 112, cool: 11 },
-  quake: { label: 'Furrow quake', cost: 34, fire: 0.85, end: 1.7, range: 175, speed: 125, width: 15, dmg: 84, cool: 8 },
-};
-export const KIT = { meridian: ['tether', 'noonbreak', 'orbit'], harrowmaw: ['burrow', 'quake'] };
+export const BRUTE_STRIKES = ['swipe', 'back swipe', 'maul', 'lunging bite', 'gore', 'stomp', 'tail lash', 'pounce', 'talon'];
 
 /** Which strikes a fighter may use. Kicks belong to frames that can balance on one leg. */
 export function strikesFor(f, classes) {
-  if (f.kind === 'kaiju') return KAIJU_STRIKES;
+  if (f.plan === 'beast') return KAIJU_STRIKES; if (f.plan === 'brute') return BRUTE_STRIKES;
   return [...BASE_STRIKES, ...(classes[f.class].kicks ? KICK_STRIKES : HEAVY_STRIKES)];
 }
 
@@ -66,13 +71,21 @@ const HANDS = ['jab', 'cross', 'hook', 'uppercut'], LEGS = ['front kick', 'round
 /** Turns a button plus what the body is doing into a strike. `last` is the strike being chained from. */
 export function pickStrike(btn, { fwd = false, back = false, side = false, run = false, air = false, kicks = true, last = null } = {}) {
   if (btn === 'kick') {
-    if (!kicks) return null;
+    if (!kicks) return air ? null : run ? 'shoulder charge' : back || last === 'headbutt' ? 'ground pound' : 'headbutt';
     if (air || run) return 'flying knee'; if (back) return 'low sweep'; if (HANDS.includes(last)) return 'roundhouse';
     const i = LEGS.indexOf(last); return LEGS[i < 0 || i === LEGS.length - 1 ? 0 : i + 1];
   }
   if (air) return kicks ? 'flying knee' : null;
   if (run) return 'shoulder charge';
-  if (btn === 'heavy') return back ? 'uppercut' : HANDS.includes(last) ? 'body blow' : last === 'body blow' ? 'uppercut' : 'overhead slam';
+  if (btn === 'heavy') return back ? 'uppercut' : HANDS.includes(last) ? 'body blow' : last === 'body blow' ? 'uppercut' : kicks ? 'overhead slam' : 'double hammer';
   if (side && !last) return 'backhand'; if (fwd && last === 'cross') return 'elbow';
   const i = HANDS.indexOf(last); return HANDS[i < 0 || i === HANDS.length - 1 ? 0 : i + 1];
+}
+
+/** The same blow thrown with the other side of the body, for when an arm or leg is gone. */
+const FLIP = { L: 'R', R: 'L', KL: 'KR', KR: 'KL', FL: 'FR', FR: 'FL' }, FLIPPED = {};
+export function mirror(s) {
+  if (!FLIP[s.limb]) return s; if (FLIPPED[s.id]) return FLIPPED[s.id];
+  const x = (p) => p && [-p[0], p[1], p[2]], body = s.body.map((b) => ({ ...b, twist: -(b.twist || 0), side: -(b.side || 0) }));
+  return FLIPPED[s.id] = { ...s, limb: FLIP[s.limb], W: x(s.W), M: x(s.M), T: x(s.T), F: x(s.F), turn: -(s.turn || 0), body, mirrored: true };
 }

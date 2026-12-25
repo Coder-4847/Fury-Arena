@@ -1,0 +1,2 @@
+// Fine balance on hull and damage, fitted with tools/ladder.mjs so that no fighter runs away with it.
+export const TRIM = { bellhorn: 1.002, cantor: 1.012, cinderback: 0.969, dredge: 0.932, frostgullet: 1.064, glasswing: 0.946, gloamjaw: 1.214, harrowmaw: 1.095, hydravine: 1.250, kestrel: 0.984, meridian: 1.039, mirelung: 0.999, quarry: 0.922, silkgrave: 1.209, skyrend: 1.163, tallow: 1.003, thornmother: 1.026, thursday: 0.912, undertow: 1.031, volt: 1.049, voltgill: 1.002, widow: 1.014 };

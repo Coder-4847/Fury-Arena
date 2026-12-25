@@ -42,18 +42,18 @@ const NOISE = `float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.3
 
 /** hurt: 0..1 damage taken. charge: 0..1 glow before a power. */
 export function hide(c, wet) {
-  const u = { uHurt: { value: 0 }, uCharge: { value: 0 }, uTime: { value: 0 }, uLife: { value: 1 }, uBack: { value: new THREE.Color(c.back) }, uBelly: { value: new THREE.Color(c.belly) }, uBlood: { value: new THREE.Color(c.blood) }, uWet: wet }, m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 }); m.userData.u = u;
+  const u = { uHurt: { value: 0 }, uCharge: { value: 0 }, uTime: { value: 0 }, uLife: { value: 1 }, uBack: { value: new THREE.Color(c.back) }, uBelly: { value: new THREE.Color(c.belly) }, uBlood: { value: new THREE.Color(c.blood) }, uGlow: { value: new THREE.Color(c.glow || c.blood) }, uVein: { value: c.vein || 0 }, uWet: wet }, m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 }); m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float soft; varying float vSoft; varying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoft = soft; vObj = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vSoft; varying vec3 vObj; uniform float uHurt, uCharge, uTime, uLife, uWet; uniform vec3 uBack, uBelly, uBlood; ${NOISE} float gH, gW, gC;`)
-      .replace('#include <map_fragment>', `float big = n3(vObj * .22), mid = n3(vObj * .9 + 5.); vec2 ce = cell(vObj * mix(.95, 1.35, vSoft)); float edge = smoothstep(.02, .28, ce.y - ce.x);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vSoft; varying vec3 vObj; uniform float uHurt, uCharge, uTime, uLife, uWet, uVein; uniform vec3 uBack, uBelly, uBlood, uGlow; ${NOISE} float gH, gW, gC;`)
+      .replace('#include <map_fragment>', `float big = n3(vObj * .22), mid = n3(vObj * .9 + 5.); vec2 ce = cell(vObj * mix(.46, .74, vSoft)); float dist = clamp(length(vViewPosition) / 420., 0., 1.); float edge = mix(smoothstep(.02, .24, ce.y - ce.x), .8, dist * .7);
         gH = edge * .34 + mid * .5 + big * .9 + n3(vObj * 3.1) * .08; vec3 col = mix(uBack, uBelly, smoothstep(.35, .95, vSoft + (big - .5) * .5)); col *= .55 + .55 * mid + .25 * big; col *= mix(.62, 1.05, edge); col = mix(col, uBack * 1.9, smoothstep(.62, .8, n3(vObj * .5 + 30.)) * .35);
         float gash = abs(n3(vObj * vec3(.34, .2, .3) + 60.) - .5) + abs(n3(vObj * .8 + 11.) - .5) * .25; float lim = uHurt * .085; gW = smoothstep(lim, lim * .35, gash) * step(.02, uHurt) * smoothstep(.25, .6, n3(vObj * .12 + 3.) + uHurt * .3);
-        gC = smoothstep(.1, .0, ce.y - ce.x) * smoothstep(.3, .9, n3(vObj * .16 + uTime * .25)); col = mix(col, uBlood * .28, gW); diffuseColor.rgb = col;`)
+        gC = smoothstep(.12, .0, ce.y - ce.x) * smoothstep(.3, .9, n3(vObj * .16 + uTime * .25)); col = mix(col, uBlood * .28, gW); diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.8, .48, uWet) + .12 * mid, .12, gW);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float hh = (gH - gW * .9) * .62; vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); vec3 g = sign(det) * (dFdx(hh) * r1 + dFdy(hh) * r2); normal = normalize(abs(det) * normal - g * clamp(1.4 - length(vViewPosition) / 420., .2, 1.)); }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = uBlood * uLife * (gW * (.55 + .35 * sin(uTime * 3. + vObj.y * .3)) + gC * (uCharge * 2.6 + .05));');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = uLife * (uBlood * gW * (.55 + .35 * sin(uTime * 3. + vObj.y * .3)) + uGlow * gC * (uCharge * 2.6 + .05 + uVein * (.75 + .25 * sin(uTime * 1.3))));');
   }; return m;
 }
 export function keratin(color) {
