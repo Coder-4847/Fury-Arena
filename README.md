@@ -33,7 +33,7 @@ Touch controls appear on phones and tablets.
 1. **3D foundation** (done): renderer, weather, camera, giant movement, city, Meridian Vow
 2. **Combat** (done): 14 strikes, blocks, parries, throws, three powers, armour that tears off, AI, first kaiju
 3. **Destruction** (done): collapsing buildings, falling through them, picking them up, fleeing crowds
-4. **Full roster** (done): 10 robots, 12 kaiju, 60+ powers, limbs that break off
+4. **Full roster** (done): 10 robots, 12 kaiju, 55 powers, limbs that break off
 5. Arenas and finishers
 6. Modes, polish and launch
 
