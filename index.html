@@ -31,7 +31,8 @@
   <div class="foe" id="foebox" hidden><b id="fname"></b><div class="bar hull"><u id="fghost"></u><i id="fhull"></i></div></div>
   <div id="combo"><b id="ccount"></b><small id="cdmg"></small></div>
   <div class="readout" id="speedo"><b id="hspeed">0</b><small>km/h</small></div>
-  <div class="tally" id="tally"><b id="hcrush">0</b><small>cars flattened</small></div>
+  <div class="tally" id="tally"><b id="hfallen">0</b><small>buildings levelled</small><b id="hcrush">0</b><small>cars flattened</small></div>
+  <p id="prompt"></p>
   <p id="toast" role="status"></p>
   <p id="hint"></p>
 </div>
@@ -39,7 +40,7 @@
 <div id="touch" hidden><div data-stick><i></i></div><div class="acts"><button data-act="p1">Tether</button><button data-act="p2">Beam</button><button data-act="p3">Orbit</button><button data-act="grab">Grab</button><button data-act="block">Block</button><button data-act="dash">Dash</button><button data-act="jump">Jets</button><button data-act="kick">Kick</button><button data-act="light">Punch</button><button data-act="heavy">Heavy</button></div><button class="tpause" data-act="pause">Pause</button></div>
 
 <dialog id="pause"><h2>Paused</h2><div class="row"><button id="resume" class="go">Resume</button><button id="psettings">Settings</button><button id="quit">Title screen</button></div>
-  <dl class="keys"><div><dt>W A S D</dt><dd>Move, circle when locked on</dd></div><div><dt>Shift / Space / Q</dt><dd>Run / jets / dash</dd></div><div><dt>J or left click</dt><dd>Punch. Repeat for jab, cross, hook, uppercut</dd></div><div><dt>K or right click</dt><dd>Overhead slam. After a punch: body blow</dd></div><div><dt>S + K</dt><dd>Uppercut</dd></div><div><dt>A or D + J</dt><dd>Backhand</dd></div><div><dt>Run + J / run + L</dt><dd>Shoulder charge / flying knee</dd></div><div><dt>L</dt><dd>Kick. Repeat: front, roundhouse, axe</dd></div><div><dt>S + L</dt><dd>Low sweep</dd></div><div><dt>F</dt><dd>Block. Tap just before a hit to parry</dd></div><div><dt>U</dt><dd>Grab and throw, beats blocking</dd></div><div><dt>1 / 2 / 3</dt><dd>Tether / Noonbreak / Orbit slam</dd></div><div><dt>E / V</dt><dd>Lock on / camera</dd></div><div><dt>T / N / H</dt><dd>Weather / lamps / horn</dd></div></dl></dialog>
+  <dl class="keys"><div><dt>W A S D</dt><dd>Move, circle when locked on</dd></div><div><dt>Shift / Space / Q</dt><dd>Run / jets / dash</dd></div><div><dt>J or left click</dt><dd>Punch. Repeat for jab, cross, hook, uppercut</dd></div><div><dt>K or right click</dt><dd>Overhead slam. After a punch: body blow</dd></div><div><dt>S + K</dt><dd>Uppercut</dd></div><div><dt>A or D + J</dt><dd>Backhand</dd></div><div><dt>Run + J / run + L</dt><dd>Shoulder charge / flying knee</dd></div><div><dt>L</dt><dd>Kick. Repeat: front, roundhouse, axe</dd></div><div><dt>S + L</dt><dd>Low sweep</dd></div><div><dt>F</dt><dd>Block. Tap just before a hit to parry</dd></div><div><dt>U</dt><dd>Grab and throw, beats blocking</dd></div><div><dt>U at a building</dt><dd>Tear it up. J smashes, U throws</dd></div><div><dt>Shift at a wall</dt><dd>Crash straight through</dd></div><div><dt>1 / 2 / 3</dt><dd>Tether / Noonbreak / Orbit slam</dd></div><div><dt>E / V</dt><dd>Lock on / camera</dd></div><div><dt>T / N / H</dt><dd>Weather / lamps / horn</dd></div></dl></dialog>
 
 <dialog id="result"><h2 id="rtitle"></h2><dl id="rstats" class="keys"></dl><div class="row"><button id="rematch" class="go">Rematch</button><button id="leave">Title screen</button></div></dialog>
 

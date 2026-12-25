@@ -22,17 +22,24 @@ export const STRIKES = {
   'low sweep': st('KR', [0.32, 0.18, 0.12, 0.46], 34, { W: [-23, 9, -4], M: [-23, 7, 24], F: [22, 0, 2], aim: 'shin', reach: 30, ideal: 17, lunge: 6, poise: 55, launch: 5, low: true, arc: 1.2, body: [{ twist: -0.5, drop: 10, lean: 0.2 }, { twist: 0.7, drop: 13, lean: 0.24 }] }),
   'axe kick': st('KR', [0.52, 0.16, 0.16, 0.6], 74, { W: [-7, 80, 25], F: [0, -26, 0], reach: 31, ideal: 20, lunge: 8, poise: 48, launch: 6, shock: 0.8, body: [{ lean: -0.36 }, { lean: 0.22, drop: 5 }] }),
   'flying knee': st('KR', [0.17, 0.18, 0.16, 0.42], 56, { W: [-6, 22, -6], F: [0, 10, 5], tip: 'knee', aim: 'chest', reach: 20, ideal: 2, lunge: 40, hop: 21, air: true, poise: 36, launch: 13, push: 30, body: [{ lean: 0.24, drop: 4 }, { lean: -0.12, twist: 0.3 }] }),
+  // ---- with a torn-up building overhead. T = fixed end point in own space, span = hand spacing
+  'building smash': st('R', [0.46, 0.2, 0.22, 0.6], 92, { prop: 'smash', W: [-13, 92, -16], M: [-13, 104, 16], T: [-13, 52, 27], F: [0, -10, 0], span: 26, both: true, reach: 38, ideal: 26, lunge: 16, arc: 1, poise: 80, launch: 12, push: 28, armor: true, shock: 1.3, body: [{ lean: -0.34, drop: 1 }, { lean: 0.5, drop: 9 }] }),
+  'building hurl': st('R', [0.42, 0.18, 0.16, 0.5], 84, { prop: 'hurl', W: [-13, 88, -18], M: [-13, 102, 6], T: [-13, 82, 24], F: [0, -14, 6], span: 26, both: true, lunge: 5, ideal: 0, body: [{ lean: -0.4, drop: 3 }, { lean: 0.42, drop: 5 }] }),
   // ---- kaiju
-  'claw rake': st('FL', [0.42, 0.17, 0.14, 0.46], 47, { W: [28, 62, 14], M: [30, 58, 46], F: [-22, -12, 2], reach: 24, ideal: 8, lunge: 18, arc: 1.0, poise: 24, aim: 'chest', body: [{ rear: 0.5, twist: 0.3, jaw: 0.4 }, { rear: 0.26, twist: -0.42, jaw: 0.7 }] }),
-  'claw rake back': st('FR', [0.32, 0.17, 0.14, 0.5], 47, { W: [-28, 62, 14], M: [-30, 58, 46], F: [22, -12, 2], reach: 24, ideal: 8, lunge: 18, arc: 1.0, poise: 24, aim: 'chest', body: [{ rear: 0.5, twist: -0.3, jaw: 0.4 }, { rear: 0.26, twist: 0.42, jaw: 0.7 }] }),
-  bite: st('H', [0.46, 0.14, 0.26, 0.5], 60, { reach: 20, ideal: 2, lunge: 30, poise: 26, aim: 'chest', body: [{ neck: -0.45, jaw: 1, rear: 0.12, drop: 3 }, { neck: 0.3, thrust: 1, jaw: 0.1, rear: 0.12 }] }),
+  'claw rake': st('FL', [0.42, 0.17, 0.14, 0.46], 44, { W: [28, 62, 14], M: [30, 58, 46], F: [-22, -12, 2], reach: 24, ideal: 8, lunge: 18, arc: 1.0, poise: 24, aim: 'chest', body: [{ rear: 0.5, twist: 0.3, jaw: 0.4 }, { rear: 0.26, twist: -0.42, jaw: 0.7 }] }),
+  'claw rake back': st('FR', [0.32, 0.17, 0.14, 0.5], 44, { W: [-28, 62, 14], M: [-30, 58, 46], F: [22, -12, 2], reach: 24, ideal: 8, lunge: 18, arc: 1.0, poise: 24, aim: 'chest', body: [{ rear: 0.5, twist: -0.3, jaw: 0.4 }, { rear: 0.26, twist: 0.42, jaw: 0.7 }] }),
+  bite: st('H', [0.46, 0.14, 0.26, 0.5], 56, { reach: 20, ideal: 2, lunge: 30, poise: 26, aim: 'chest', body: [{ neck: -0.45, jaw: 1, rear: 0.12, drop: 3 }, { neck: 0.3, thrust: 1, jaw: 0.1, rear: 0.12 }] }),
   'plough toss': st('H', [0.6, 0.2, 0.2, 0.62], 70, { reach: 21, ideal: 0, lunge: 30, launch: 24, push: 22, poise: 60, armor: true, aim: 'gut', body: [{ neck: 0.62, jaw: 0.55, drop: 9 }, { neck: -0.85, jaw: 0.3, rear: 0.5, thrust: 0.6 }] }),
   'tail whip': st('T', [0.46, 0.3, 0.2, 0.6], 56, { reach: 42, ideal: 24, lunge: 0, arc: 3.2, push: 42, poise: 36, launch: 8, aim: 'gut', spin: true, body: [{ twist: 0.3, tail: 0.9, drop: 4 }, { twist: -0.2, tail: -0.9, drop: 4 }] }),
-  ram: st('H', [0.55, 0.5, 0.16, 0.7], 68, { reach: 16, ideal: 0, lunge: 74, push: 54, launch: 12, poise: 50, armor: true, aim: 'gut', body: [{ neck: 0.45, drop: 5, jaw: 0.2 }, { neck: 0.25, thrust: 0.5, drop: 4 }] }),
+  ram: st('H', [0.55, 0.5, 0.16, 0.7], 64, { reach: 16, ideal: 0, lunge: 74, push: 54, launch: 12, poise: 50, armor: true, aim: 'gut', body: [{ neck: 0.45, drop: 5, jaw: 0.2 }, { neck: 0.25, thrust: 0.5, drop: 4 }] }),
   'body slam': st('B', [0.78, 0.24, 0.24, 0.8], 88, { reach: 25, ideal: 4, lunge: 24, launch: 7, push: 20, poise: 60, armor: true, arc: 1.4, aim: 'chest', shock: 1.4, body: [{ rear: 1, neck: -0.35, jaw: 1 }, { rear: -0.06, neck: 0.2, drop: 8, jaw: 0.6 }] }),
 };
 for (const id in STRIKES) { STRIKES[id].id = id; STRIKES[id].total = STRIKES[id].wind + STRIKES[id].hit + STRIKES[id].hold + STRIKES[id].rec; }
 export const THROW = { id: 'throw', reach: 14, lunge: 13, wind: 0.32, hold: 1.0, rec: 0.55, dmg: 96, ideal: 2 };
+
+export const PRY = { rip: 0.62, end: 1.35 };
+/** What a falling city does to whoever is under it: per 10 m cell, with a ceiling so it never decides a fight alone. */
+export const RUBBLE = { cell: 3.4, cap: 72, floor: 22 };
 
 export const BASE_STRIKES = ['jab', 'cross', 'hook', 'uppercut', 'body blow', 'overhead slam', 'elbow', 'shoulder charge', 'backhand'];
 export const KICK_STRIKES = ['front kick', 'roundhouse', 'low sweep', 'axe kick', 'flying knee'];

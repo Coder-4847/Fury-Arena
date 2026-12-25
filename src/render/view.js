@@ -25,7 +25,7 @@ export class View {
 
 export const VIEWS = ['Chase', 'Shoulder', 'Street'];
 class CameraRig {
-  constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.02; this.dist = 118; this.zoom = 1; this.cur = 118; this.trauma = 0; this.t = 0; this.mode = 0; this.look = new THREE.Vector3(0, 50, 0); this.idle = 9; this.street = null; this.shakeScale = 1; this.punch = 0; this.v = new THREE.Vector3(); this.d = new THREE.Vector3(); }
+  constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.02; this.dist = 118; this.zoom = 1; this.cur = 118; this.trauma = 0; this.t = 0; this.mode = 0; this.look = new THREE.Vector3(0, 50, 0); this.idle = 9; this.street = null; this.shakeScale = 1; this.punch = 0; this.v = new THREE.Vector3(); this.d = new THREE.Vector3(); this.up = new THREE.Vector3(); this.carry = 0; }
   shake(n) { this.trauma = clamp(this.trauma + n); }
   cycle() { this.mode = (this.mode + 1) % VIEWS.length; this.street = null; return VIEWS[this.mode]; }
   follow(dt, m, inp, world, opt, foe = null) {
@@ -41,9 +41,13 @@ class CameraRig {
       if (!this.street || this.street.distanceTo(m.pos) > 210 || (this.street.distanceTo(m.pos) < 26)) { const a = m.yaw + (Math.random() - 0.5) * 0.5; this.d.set(Math.sin(a), 0, Math.cos(a)); this.v.copy(m.pos).setY(3); const far = Math.min(130, world.ray(this.v, this.d, 150) - 6); this.street = new THREE.Vector3(m.pos.x + this.d.x * far, 2.6, m.pos.z + this.d.z * far); this.look.copy(m.pos).setY(m.pos.y + 44); }
       c.position.copy(this.street); this.look.x = damp(this.look.x, m.pos.x, 5, dt); this.look.z = damp(this.look.z, m.pos.z, 5, dt); this.look.y = damp(this.look.y, m.pos.y + 46, 4, dt); this.setFov(62, dt);
     } else {
-      const sh = this.mode === 1, D = (sh ? 62 : 118 + (foe ? Math.min(85, 8 + far * 0.36) : 0)) * this.zoom * lerp(1, 1.1, run), cp = Math.cos(this.pitch), back = this.d.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) + 0.02, -Math.cos(this.yaw) * cp).normalize();
-      this.look.x = damp(this.look.x, foc.x, 8, dt); this.look.z = damp(this.look.z, foc.z, 8, dt); this.look.y = damp(this.look.y, Math.max(0, foc.y) + (sh ? 62 : 47), 6, dt); const side = foe ? 0 : sh ? -19 : -9; want.copy(this.look); want.x += Math.cos(this.yaw) * side; want.z -= Math.sin(this.yaw) * side;
-      const clear = Math.max(24, Math.min(D, world.ray(want, back, D + 6, 12) - 6)); this.cur = clear < this.cur ? damp(this.cur, clear, 14, dt) : damp(this.cur, clear, 2.2, dt); if (this.cur > clear + 5) this.cur = clear + 5; c.position.copy(want).addScaledVector(back, this.cur); c.position.y = Math.max(3, c.position.y); this.look2 = (this.look2 || new THREE.Vector3()).copy(want); this.setFov(lerp(48, 56, run) + (m.dashT > 0 ? 7 : 0) - this.punch, dt);
+      const sh = this.mode === 1, D = (sh ? 62 : 118 + (foe ? Math.min(85, 8 + far * 0.36) : 0) + this.carry * 34) * this.zoom * lerp(1, 1.1, run), cp = Math.cos(this.pitch), back = this.d.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) + 0.02, -Math.cos(this.yaw) * cp).normalize();
+      this.look.x = damp(this.look.x, foc.x, 8, dt); this.look.z = damp(this.look.z, foc.z, 8, dt); this.look.y = damp(this.look.y, Math.max(0, foc.y) + (sh ? 62 : 47) + this.carry * 16, 6, dt); const side = foe ? 0 : sh ? -19 : -9; want.copy(this.look); want.x += Math.cos(this.yaw) * side; want.z -= Math.sin(this.yaw) * side;
+      // Hemmed in: rise over the rooftops instead of pressing into a wall.
+      const from = this.from ||= new THREE.Vector3(); from.copy(m.pos).y += sh ? 62 : 50; const open = (p) => { const q = Math.cos(p); this.up.set(-Math.sin(this.yaw) * q, Math.sin(p) + 0.02, -Math.cos(this.yaw) * q).normalize(); return world.ray(from, this.up, D + 6, 6); };
+      if ((this.riseT = (this.riseT || 0) - dt) < 0) { this.riseT = 0.15; this.riseTo = 0; if (!sh) { let best = -1; for (const e of [0, 0.22, 0.42, 0.62, 0.85]) { const p = Math.min(1.2, this.pitch + e), room = Math.min(D, open(p)); if (room > best + 12) { best = room; this.riseTo = e; } if (room >= D * 0.92) break; } } }
+      this.rise = damp(this.rise || 0, this.riseTo, this.riseTo > (this.rise || 0) ? 4.5 : 1.3, dt); const lp = Math.min(1.2, this.pitch + this.rise), lc = Math.cos(lp); back.set(-Math.sin(this.yaw) * lc, Math.sin(lp) + 0.02, -Math.cos(this.yaw) * lc).normalize();
+      const clear = Math.max(sh ? 24 : 58, Math.min(D, world.ray(from, back, D + 6, 6) - 6)); this.cur = clear < this.cur ? damp(this.cur, clear, 14, dt) : damp(this.cur, clear, 2.2, dt); if (this.cur > clear + 5) this.cur = clear + 5; c.position.copy(want).addScaledVector(back, this.cur); c.position.y = Math.max(3, c.position.y); this.look2 = (this.look2 || new THREE.Vector3()).copy(want); this.setFov(lerp(48, 56, run) + (m.dashT > 0 ? 7 : 0) - this.punch, dt);
     }
     c.lookAt(this.mode === 2 ? this.look : this.look2); this.applyShake(dt);
   }

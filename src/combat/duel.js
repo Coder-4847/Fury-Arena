@@ -12,15 +12,23 @@ import { KAIJU } from '../data/kaiju.js';
 import { POWERS } from '../data/moves.js';
 import { tune } from '../data/classes.js';
 import { EDGE } from '../world/layout.js';
-import { clamp, smooth, damp, wrapAngle } from '../core/math.js';
+import { qaxis, qmul } from '../world/ruin.js';
+import { clamp, lerp, smooth, damp, wrapAngle } from '../core/math.js';
 
-export const FOES = { harrowmaw: { label: 'Harrowmaw (kaiju)' }, rival: { label: 'Meridian Null (rival robot)' }, free: { label: 'Nobody, just explore' } };
+export const FOES = { harrowmaw: { label: 'Harrowmaw (kaiju)' }, rival: { label: 'Meridian Null (rival robot)' }, free: { label: 'Nobody, just wreck the city' } };
 /** Armour that tears off as the hull drops: [hull fraction, mesh]. */
 const SHED = [[0.82, 'clavR|accent'], [0.68, 'clavR|armor'], [0.57, 'shinL|armor'], [0.47, 'armL|armor'], [0.37, 'thighR|armor'], [0.27, 'head|accent'], [0.18, 'clavL|armor'], [0, 'foreR|armor']];
 const V = () => new THREE.Vector3(), a1 = V(), a2 = V(), a3 = V();
 
+/** Stands in for an opponent when there is none, so the player keeps every move in free roam. */
+const NOBODY = { pos: new THREE.Vector3(0, 0, 1e5), yaw: 0, vel: new THREE.Vector3(), grounded: true, wall: 0, smashed: 0, dashing: false, extent: () => 0, shove() {}, fling() {}, hop() {}, point: (a, o) => o.set(0, 0, 1e5) };
+/** Strikes that carry the whole body forward hard enough to go through a wall. */
+const RAMS = new Set(['shoulder charge', 'flying knee', 'ram', 'body slam', 'plough toss']);
+
 export class Duel {
-  constructor(ctx) { Object.assign(this, ctx); this.cast = {}; this.active = false; this.stop = 0; this.slow = 0; this.nav = null; }
+  constructor(ctx) { Object.assign(this, ctx); this.cast = {}; this.active = false; this.stop = 0; this.slow = 0; this.nav = null; this.navV = 0; this.wire(); }
+  get foe() { return this.active && !this.solo ? this.B.body : null; }
+  get bodies() { return this.foe ? [this.player, this.foe] : [this.player]; }
   /** Bodies are built the first time they are needed, then reused. */
   foeBody(id) {
     if (!this.cast[id]) {
@@ -30,15 +38,29 @@ export class Duel {
     } return this.cast[id];
   }
   start(id, skill) {
-    this.end(); if (id === 'free') return; this.id = id; const { data, body } = this.foeBody(id), me = this.player; body.group.visible = true; me.place(0, -64, 0); body.place(0, 64, Math.PI);
+    this.end(); this.city.restore(); this.solo = id === 'free'; if (this.solo) { this.startSolo(); return; } this.id = id; const { data, body } = this.foeBody(id), me = this.player; body.group.visible = true; me.place(0, -64, 0); body.place(0, 64, Math.PI);
     const A = this.A = new Combatant(me, me.data, tune(me.data)), B = this.B = new Combatant(body, data, tune(data)); this.fight = new Fight(A, B, this.city, this.rules()); this.nav ||= new Nav(this.city.solids, EDGE); this.brain = new Brain(B, this.fight, skill, Math.random, this.nav);
     for (const c of [A, B]) { c.body.motion = new Motion(c, (aim, out) => c.foe.body.point(aim, out, c.body.pos)); c.body.shedAt = 0; c.ghost = 1; }
     this.active = true; this.lock = true; this.intro = 2.7; this.roared = false; this.rig.side = -1; this.rig.sideT = 0; this.fight.live = false; this.stop = this.slow = 0; this.over = 0; this.beamT = 0; this.tetherT = 0; this.beamC = this.tetherC = this.b0 = null; this.shown = false; this.drip = 0; this.ui.fightStart(me.data, data, A); for (const c of [A, B]) this.paint(c);
   }
+  startSolo() {
+    const me = this.player; me.place(0, -20, 0); const A = this.A = new Combatant(me, me.data, tune(me.data)), B = this.B = new Combatant(NOBODY, me.data, tune(me.data)); B.hidden = true; this.fight = new Fight(A, B, this.city, this.rules()); me.motion = new Motion(A, (aim, out) => out.set(me.pos.x + Math.sin(me.yaw) * 27, me.pos.y + { head: 62, chest: 50, gut: 38, shin: 12 }[aim], me.pos.z + Math.cos(me.yaw) * 27)); me.shedAt = 0; A.ghost = 1;
+    this.active = true; this.lock = false; this.intro = this.stop = this.slow = this.over = this.beamT = this.tetherT = this.drip = 0; this.beamC = this.tetherC = this.b0 = null; this.shown = false; this.ui.soloStart(A); this.paint(A);
+  }
+  /** What the city tells us as it comes apart. */
+  wire() {
+    const { city, fx, sound, rig, ui } = this, near = (p) => clamp(1.2 - rig.cam.position.distanceTo(p) / 420, 0.15, 1), who = (m) => this.A?.body === m ? this.A : this.B; city.breakage.wreck = this.wreck;
+    Object.assign(city.breakage.on, {
+      rumble: (p, k) => { sound.crumble(k * near(p)); rig.shake(0.32 * k * near(p)); }, creak: (b) => { sound.creak(); city.crowd.evacuate(b); for (let i = 0; i < 6; i++) this.wreck.dust({ x: b.x + (Math.random() - 0.5) * b.hx * 2, y: 8 + Math.random() * 14, z: b.z + (Math.random() - 0.5) * b.hz * 2 }, 9, { x: 0, y: -3, z: 0 }, 0.3, 1.6); },
+      fall: (P, k) => { sound.collapse(k * near(P.p)); rig.shake(0.6 * k * near(P.p)); city.crowd.evacuate(P.b, 10); }, levelled: () => { if (this.active) this.levelled = city.ruins.fallen; },
+      burst: (P, p) => { const f = P.thrown || P.held; fx.ring(p.x, 0, p.z, 70, 0.4); this.wreck.surge({ x: p.x, z: p.z }, f ? 0.9 : 0.6); sound.collapse(0.35); rig.shake(0.5 * near(p)); if (f) this.hold(0.06); },
+      bury: (m, n) => { const c = who(m); if (this.active && c && c.hp > 0) { this.fight.bury(c, n); fx.sparks(m.pos.x, m.pos.y + 60, m.pos.z, 12, [0, 0.6, 0], 34); } }, struck: (P, m) => { const c = who(m); if (this.active && c && P.by && P.by.foe === c) { this.fight.propHit(P.by, c); if (P.by === this.A) this.ui.call('Direct hit', true); } },
+    });
+  }
   end() {
-    if (!this.active) return; this.active = false; this.sound.beam(false); this.fx.clearFight(); this.city.restore();
-    for (const c of [this.A, this.B]) { const b = c.body; b.act = null; b.reel = b.charge = b.gravity01 = 0; b.guarding = false; b.fall = 0; b.limp = 0; b.rising = 0; b.group.traverse((m) => { if (m.shed) { m.visible = true; m.shed = false; } }); c.hp = c.maxHp; this.paint(c); }
-    this.B.body.group.visible = false; this.fight = null;
+    if (!this.active) return; this.active = false; this.sound.beam(false); this.fx.clearFight(); this.city.restore(); this.levelled = 0;
+    for (const c of this.solo ? [this.A] : [this.A, this.B]) { const b = c.body; b.act = null; b.reel = b.charge = b.gravity01 = 0; b.guarding = false; b.ram = b.smashed = 0; b.under = false; b.fall = 0; b.limp = 0; b.rising = 0; b.group.traverse((m) => { if (m.shed) { m.visible = true; m.shed = false; } }); c.hp = c.maxHp; this.paint(c); }
+    if (!this.solo) this.B.body.group.visible = false; this.fight = null;
   }
   paint(c) { const h = 1 - c.hp / c.maxHp, m = c.body.mats; if (c.kaiju) m.hide.userData.u.uHurt.value = h; else for (const k of ['armor', 'accent', 'dark', 'frame']) m[k].userData.hurt.value = h; }
 
@@ -48,6 +70,11 @@ export class Duel {
   rules() {
     const { fx, rig, sound, city, ui } = this, dir = (c) => { const y = this.fight.bearing(c); return a2.set(Math.sin(y), 0, Math.cos(y)); }, say = (c, mine, theirs) => ui.call(c === this.A ? mine : theirs, c === this.A);
     return {
+      contact: (c, s) => {                                                     // fists and tails do not stop at the opponent
+        const p = c.body.tip(s.limb, V()), d = dir(c), y = c.body.yaw, v = { x: Math.sin(y) * 20, y: 6, z: Math.cos(y) * 20 }, r = s.limb === 'T' ? 13 : s.limb === 'B' ? 12 : 7; if (c.kaiju ? s.limb !== 'T' : true) { p.x += Math.sin(y) * 4; p.z += Math.cos(y) * 4; }
+        if (this.city.blast(p, r, 0.45 + s.dmg / 48, v)) { fx.sparks(p.x, p.y, p.z, 24, [-d.x * 0.4, 0.5, -d.z * 0.4], 36); rig.shake(0.25); this.hold(0.035); }
+      },
+      pry: () => sound.creak(), ripped: (c, P) => { sound.tear(); sound.collapse(0.5); rig.shake(0.75); c.lift = { p: { ...P.p }, yaw: c.body.yaw }; for (let i = 0; i < 9; i++) this.wreck.dust({ x: P.p.x + (Math.random() - 0.5) * 28, y: 4 + Math.random() * 12, z: P.p.z + (Math.random() - 0.5) * 28 }, 14, { x: 0, y: -6, z: 0 }); this.wreck.cell({ x: P.p.x, y: 9, z: P.p.z }, { x: 0, y: 4, z: 0 }, P.b.style, 14); }, hurled: () => { sound.swing(1); rig.shake(0.35); }, dropped: () => sound.creak(),
       swing: (c, s) => sound.swing(clamp((s.dmg || 30) / 80)),
       hit: (c, f, s, dmg, counter) => {
         const k = clamp(s.dmg / 58, 0.45, 1.6), p = this.mid(c, s, V()), d = dir(c).clone(); p.floor = f.body.pos.y; fx.impact(p, d, k); sound.hit(k, f.kaiju); rig.shake(0.3 + 0.32 * k); rig.punch = 3.5 * k; this.hold(0.045 + 0.075 * k);
@@ -63,13 +90,13 @@ export class Duel {
       cast: (c, id) => { if (c === this.A) ui.call(POWERS[id].label, true); if (c.kaiju) sound.roar(id === 'quake' ? 1.15 : 0.85, 1.1); else sound.charge(POWERS[id].fire, id === 'noonbreak' ? 1.4 : 0.8); },
       tether: (c, ok) => { sound.tether(); this.tetherT = 0.5; this.tetherC = c; this.tetherHit = ok; rig.shake(0.4); if (ok) { const p = c.foe.body.point('chest', V(), c.body.pos); fx.flash(p, '#a08cff', 1.3, 24); fx.sparks(p.x, p.y, p.z, 30, [0, 0.5, 0], 40); this.hold(0.08); } },
       beam: (c, on) => { this.beamC = on ? c : null; sound.beam(on); if (on) { rig.shake(0.7); this.hold(0.05); } },
-      orbitSlam: (c) => { const p = c.body.pos, q = c.body.tip('L', V()); city.scatter(q, 1.2); city.shock(p.x, p.z, 1.9, 18); fx.puff(q.x, p.y, q.z, 1.8, 16); fx.ring(p.x, p.y, p.z, 78, 0.6); fx.ring(p.x, p.y + 3, p.z, 52, 0.5); fx.crack(q.x, p.y, q.z, 95); fx.flash(q.setY(p.y + 6), '#a08cff', 2, 50); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; fx.spike(p.x + Math.cos(a) * 36, p.y, p.z + Math.sin(a) * 36, 15, -a + 1.57); } rig.shake(1); sound.land(); this.hold(0.1); },
+      orbitSlam: (c) => { const p = c.body.pos, q = c.body.tip('L', V()); city.blast({ x: p.x, y: 6, z: p.z }, 44, 1.5, { x: 0, y: 24, z: 0 }); city.scatter(q, 1.2); city.shock(p.x, p.z, 1.9, 18); fx.puff(q.x, p.y, q.z, 1.8, 16); fx.ring(p.x, p.y, p.z, 78, 0.6); fx.ring(p.x, p.y + 3, p.z, 52, 0.5); fx.crack(q.x, p.y, q.z, 95); fx.flash(q.setY(p.y + 6), '#a08cff', 2, 50); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; fx.spike(p.x + Math.cos(a) * 36, p.y, p.z + Math.sin(a) * 36, 15, -a + 1.57); } rig.shake(1); sound.land(); this.hold(0.1); },
       dive: (c) => { const p = c.body.pos; fx.puff(p.x, p.y, p.z, 1.7, 16); fx.crack(p.x, p.y, p.z, 80); fx.ring(p.x, p.y, p.z, 60, 0.4); rig.shake(0.7); sound.land(); if (c.foe === this.A) ui.call('It went under. Move!', false); }, tell: (c) => { rig.shake(0.5); sound.footfall(1.4); },
-      erupt: (c) => { const p = c.body.pos; fx.puff(p.x, p.y, p.z, 2, 17); fx.crack(p.x, p.y, p.z, 95); fx.ring(p.x, p.y, p.z, 80, 0.5); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fx.spike(p.x + Math.cos(a) * 24, p.y, p.z + Math.sin(a) * 24, 20, -a + 1.57); } city.shock(p.x, p.z, 1.8, 20); rig.shake(1); sound.land(); sound.roar(1, 1.5); },
-      quake: (c) => { rig.shake(0.7); sound.land(); this.furrowD = 0; }, furrow: (c, x, z, w) => { if (w.d - (w.mark ?? 0) < 7) return; w.mark = w.d; fx.spike(x, 0, z, 13 + Math.min(12, w.d * 0.08), w.yaw); fx.puff(x, 0, z, 0.55, 9); fx.crack(x, 0, z, 26); city.shock(x, z, 0.55, 8); rig.shake(0.16); sound.footfall(0.6); },
+      erupt: (c) => { const p = c.body.pos; city.blast({ x: p.x, y: 20, z: p.z }, 30, 9, { x: 0, y: 30, z: 0 }); fx.puff(p.x, p.y, p.z, 2, 17); fx.crack(p.x, p.y, p.z, 95); fx.ring(p.x, p.y, p.z, 80, 0.5); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fx.spike(p.x + Math.cos(a) * 24, p.y, p.z + Math.sin(a) * 24, 20, -a + 1.57); } city.shock(p.x, p.z, 1.8, 20); rig.shake(1); sound.land(); sound.roar(1, 1.5); },
+      quake: (c) => { rig.shake(0.7); sound.land(); this.furrowD = 0; }, furrow: (c, x, z, w) => { if (w.d > w.end && !w.done) { w.done = true; city.blast({ x: x + Math.sin(w.yaw) * 4, y: 5, z: z + Math.cos(w.yaw) * 4 }, 13, 1.8, { x: Math.sin(w.yaw) * 20, y: 18, z: Math.cos(w.yaw) * 20 }); } if (w.d - (w.mark ?? 0) < 7) return; w.mark = w.d; fx.spike(x, 0, z, 13 + Math.min(12, w.d * 0.08), w.yaw); fx.puff(x, 0, z, 0.55, 9); fx.crack(x, 0, z, 26); city.shock(x, z, 0.55, 8); rig.shake(0.16); sound.footfall(0.6); },
       grabbed: (c, f) => { sound.block(); sound.tear(); rig.shake(0.4); const p = f.body.point('gut', V(), c.body.pos); fx.sparks(p.x, p.y, p.z, 40, [0, 0.4, 0], 36); this.hold(0.06); }, clash: () => { sound.parry(); ui.call('Grapple broken', true); }, thrown: () => { sound.swing(1); rig.shake(0.3); },
       wall: (c) => { const p = c.body.pos; fx.puff(p.x, p.y + 30, p.z, 1.4, 15); fx.sparks(p.x, p.y + 40, p.z, 60, [0, 0.3, 0], 50); rig.shake(0.8); sound.land(); },
-      slam: (c) => { const p = c.body.pos; fx.puff(p.x, p.y, p.z, 1.9, 17); fx.ring(p.x, p.y, p.z, 92, 0.5); fx.crack(p.x, p.y, p.z, 90); if (p.y < 1) this.crush(city.shock(p.x, p.z, 1.9, c.kaiju ? 26 : 22)); if (c.kaiju) fx.splat(p.x, p.z, 34, p.y); rig.shake(1); sound.land(); this.hold(0.06); },
+      slam: (c) => { const p = c.body.pos; city.blast({ x: p.x, y: p.y + 8, z: p.z }, 24, 1.1, { x: 0, y: 12, z: 0 }); fx.puff(p.x, p.y, p.z, 1.9, 17); fx.ring(p.x, p.y, p.z, 92, 0.5); fx.crack(p.x, p.y, p.z, 90); if (p.y < 1) this.crush(city.shock(p.x, p.z, 1.9, c.kaiju ? 26 : 22)); if (c.kaiju) fx.splat(p.x, p.z, 34, p.y); rig.shake(1); sound.land(); this.hold(0.06); },
       ko: (c, f) => { this.slow = 1.7; this.hold(0.22); rig.shake(1); sound.beam(false); this.beamC = null; if (f.kaiju) sound.roar(0.7, 2.6); else { sound.tear(); sound.land(); } const p = f.body.point('chest', V(), c.body.pos), d = dir(c).clone(); if (f.kaiju) fx.blood(p, d, 3); else { fx.shard(p, d, 24); fx.sparks(p.x, p.y, p.z, 160, [0, 0.6, 0], 70); fx.flash(p, '#ffb060', 2.4, 60); } this.over = 0.001; },
     };
   }
@@ -80,34 +107,45 @@ export class Duel {
   pace(dt) { if (this.stop > 0) { this.stop -= dt; return dt * 0.03; } if (this.slow > 0) { this.slow -= dt; return dt * 0.3; } return dt; }
   /** cmd is the player's movement plus pressed actions. */
   update(dt, real, cmd, time) {
-    const { A, B, fight, fx } = this; if (this.intro > 0) { this.intro -= real; if (!this.roared && this.intro < 2.2) { this.roared = true; if (B.kaiju) this.sound.roar(1, 2); else this.sound.horn(); this.rig.shake(0.7); } if (this.intro <= 0) { fight.live = true; this.ui.call('Fight', true); } }
-    const ai = fight.live && !fight.over ? this.brain.update(dt) : { mx: 0, mz: 0 }; if (this.intro > 0 || fight.over) cmd = { mx: 0, mz: 0 };
+    const { A, B, fight, fx } = this; if (!this.solo && this.city.ruins.version !== this.navV && (this.navT = (this.navT || 0) - dt) <= 0) { this.navT = 0.7; this.navV = this.city.ruins.version; this.nav.refresh(); } if (this.intro > 0) { this.intro -= real; if (!this.roared && this.intro < 2.2) { this.roared = true; if (B.kaiju) this.sound.roar(1, 2); else this.sound.horn(); this.rig.shake(0.7); } if (this.intro <= 0) { fight.live = true; this.ui.call('Fight', true); } }
+    const ai = !this.solo && fight.live && !fight.over ? this.brain.update(dt) : { mx: 0, mz: 0 }; if (this.intro > 0 || fight.over) cmd = { mx: 0, mz: 0 };
     fight.update(dt, cmd, ai);
-    for (const [c, m] of [[A, cmd], [B, ai]]) this.drive(c, m, dt);
+    for (const [c, m] of this.solo ? [[A, cmd]] : [[A, cmd], [B, ai]]) this.drive(c, m, dt);
     this.powers(dt, time); fx.fightUpdate(dt, () => this.sound.crunch());
-    if ((this.drip -= dt) < 0) { this.drip = 0.13; for (const c of [A, B]) { const h = c.hp / c.maxHp; if (Math.random() > (1 - h) * 0.9 || c.hidden) continue; const p = c.body.point(Math.random() < 0.5 ? 'chest' : 'gut', V(), { x: c.body.pos.x + Math.random() - 0.5, z: c.body.pos.z + Math.random() - 0.5 }); if (c.kaiju) { fx.goo.emit({ x: p.x, y: p.y - 6, z: p.z, vx: 0, vy: -4, vz: 0, grav: 50, life: 1.3, size: 1.8, streak: 0.06, r: 0.02, g: 0.2, b: 0.95, a: 1, fade: 0.2 }); if (Math.random() < 0.3) fx.splat(p.x, p.z, 6 + Math.random() * 6, c.body.pos.y); } else if (h < 0.65) { fx.sparks(p.x, p.y, p.z, 7, [0, 0.2, 0], 22); fx.steam(p); } } }
-    if (this.over) { this.over += real; if (this.over > 4.2 && !this.shown) { this.shown = true; this.onEnd(fight.winner === A, { time: fight.time, dealt: A.dealt, taken: B.dealt, best: A.best }); } } else this.shown = false;
-    this.ui.fight(real, A, B);
+    if ((this.drip -= dt) < 0) { this.drip = 0.13; for (const c of this.solo ? [A] : [A, B]) { const h = c.hp / c.maxHp; if (Math.random() > (1 - h) * 0.9 || c.hidden) continue; const p = c.body.point(Math.random() < 0.5 ? 'chest' : 'gut', V(), { x: c.body.pos.x + Math.random() - 0.5, z: c.body.pos.z + Math.random() - 0.5 }); if (c.kaiju) { fx.goo.emit({ x: p.x, y: p.y - 6, z: p.z, vx: 0, vy: -4, vz: 0, grav: 50, life: 1.3, size: 1.8, streak: 0.06, r: 0.02, g: 0.2, b: 0.95, a: 1, fade: 0.2 }); if (Math.random() < 0.3) fx.splat(p.x, p.z, 6 + Math.random() * 6, c.body.pos.y); } else if (h < 0.65) { fx.sparks(p.x, p.y, p.z, 7, [0, 0.2, 0], 22); fx.steam(p); } } }
+    if (this.over) { this.over += real; if (this.over > 4.2 && !this.shown) { this.shown = true; this.onEnd(fight.winner === A, { time: fight.time, dealt: A.dealt, taken: B.dealt, best: A.best, levelled: this.city.ruins.fallen }); } } else this.shown = false;
+    if ((this.promptT = (this.promptT || 0) - real) < 0) { this.promptT = 0.2; this.ui.prompt(fight.over || this.intro > 0 || A.busy ? null : A.prop ? 'held' : (this.solo || B.out || fight.gap(A) > 27) && this.city.canRip(A.body) ? 'rip' : null); }
+    this.ui.fight(real, A, this.solo ? null : B);
   }
   drive(c, m, dt) {
-    const b = c.body, f = this.fight, dead = c.state === 'ko', aiming = c !== this.A || this.lock, held = c.state === 'held', ref = f.bearing(c); let mx = m.mx || 0, mz = m.mz || 0; if (c.blocking) { mx *= 0.45; mz *= 0.45; }
+    const b = c.body, f = this.fight, dead = c.state === 'ko', aiming = c !== this.A || this.lock, held = c.state === 'held', ref = f.bearing(c); let mx = m.mx || 0, mz = m.mz || 0; if (c.blocking) { mx *= 0.45; mz *= 0.45; } if (c.prop) { mx *= 0.72; mz *= 0.72; }
+    b.ram = c.state === 'thrown' ? 3 : c.state === 'strike' && RAMS.has(c.cur?.id) ? 2 : (c === this.A ? m.run || b.dashT > 0 : m.barge) && !c.busy && !c.prop ? 1 : 0; b.under = c.hidden; if (c.state === 'idle' || c.state === 'strike' && c.t < 0.05) b.smashed = 0;
     b.act = b.motion.sample(dt); b.guarding = c.blocking; b.reel = c.state === 'stun' || c.state === 'pulled' ? Math.max(0.35 * (1 - c.t / Math.max(0.3, c.dur || 1)), c.reel) : c.reel; b.reelDir = Math.cos(wrapAngle((c.reelYaw ?? b.yaw + Math.PI) - b.yaw)) > 0 ? 1 : -1; b.reelTurn = c.reelSide || 0; b.fallDir = c.fallDir || -1;
     const want = c.state === 'thrown' ? smooth(c.t / 0.42) : c.state === 'down' ? 1 : c.state === 'rise' ? 1 - smooth((c.t - 0.12) / 0.78) : dead ? 1 : 0; b.fall = c.state === 'thrown' ? Math.max(b.fall, want) : dead || c.state === 'down' ? Math.min(1, b.fall + dt * (dead ? 0.95 : 5)) : want; b.rising = c.state === 'rise' ? clamp(c.t / 0.9) : 0;
     if (dead) { b.limp = damp(b.limp, 1, 1.5, dt); if (b.fall >= 1 && !b.crashed) { b.crashed = true; f.on.slam(c); } } else b.crashed = false;
     if (c.kaiju) { const s = c.stage; b.sink = c.state !== 'power' || c.power !== 'burrow' ? Math.max(0, b.sink - dt * 5) : s === 'wind' ? smooth((c.t - 0.38) / 0.32) : s === 'up' ? Math.max(0, 1 - c.t * 6.5) : 1; const h = f.dist(c); b.lookYaw = dead ? 0 : wrapAngle(ref - b.yaw); b.lookPitch = dead ? 0 : clamp((c.foe.body.pos.y - b.pos.y) * -0.008 - 0.08 + (h < 60 ? 0.05 : 0), -0.5, 0.3); }
     b.charge = c.state === 'power' && (c.power === 'noonbreak' || c.kaiju) && c.stage === 'wind' ? clamp(c.t / 0.7) : c.beamLen > 0 ? 1.6 : 0; b.gravity01 = c.state === 'power' && (c.power === 'tether' || c.power === 'orbit') ? clamp(c.t / 0.35) : damp(b.gravity01 || 0, 0, 5, dt);
-    const locked = c.busy; b.update(dt, { mx, mz, run: m.run && !locked && !c.blocking, jump: m.jump && !c.blocking, jumpHeld: m.jumpHeld, dash: m.dash && !locked, locked, root: locked ? c.root : null, faceRate: c.faceRate, face: locked || (aiming && !m.free) ? ref : undefined }); b.pose(dt); b.glow(this.fight.time);
+    const locked = c.busy; b.update(dt, { mx, mz, run: m.run && !locked && !c.blocking && !c.prop, jump: m.jump && !c.blocking, jumpHeld: m.jumpHeld, dash: m.dash && !locked, locked, root: locked ? c.root : null, faceRate: c.faceRate, face: this.solo ? locked ? b.yaw : undefined : locked || (aiming && !m.free) ? ref : undefined }); b.pose(dt); if (c.prop) this.lift(c, dt); b.glow(this.fight.time);
+  }
+  /** Keeps a torn-up building in the hands holding it. */
+  lift(c) {
+    const P = c.prop, b = c.body, L = b.tip('L', a1), R = b.tip('R', a2), mid = a3.copy(L).add(R).multiplyScalar(0.5), rip = c.state === 'pry', k = rip ? smooth((c.t - 0.62) / 0.7) : 1, s = Math.sin(b.yaw), z = Math.cos(b.yaw), f = (mid.x - b.pos.x) * s + (mid.z - b.pos.z) * z, h = mid.y - b.pos.y;
+    // It leans with the arms: upright overhead, tipping forward as they come down.
+    const lean = rip ? 0 : clamp(Math.atan2(f - 1, Math.max(4, h - 62)), -0.7, 1.75), half = P.tall / 2 + 3, yaw = b.yaw - c.lift.yaw, qy = qaxis(0, 1, 0, yaw), qp = qaxis(z, 0, -s, lean); P.q = qmul(qp, qy);
+    const up = Math.cos(lean) * half, out = Math.sin(lean) * half; P.p.x = lerp(c.lift.p.x, mid.x + s * out, k); P.p.y = lerp(c.lift.p.y, mid.y + up, k); P.p.z = lerp(c.lift.p.z, mid.z + z * out, k);
+    if (Math.random() < 0.12) this.wreck.cell({ x: P.p.x, y: P.p.y - half, z: P.p.z }, { x: 0, y: -2, z: 0 }, P.b.style, 1);
   }
   powers(dt, time) {
     const { fx } = this, U = V(), W = V();
-    for (const c of [this.A, this.B]) {
+    for (const c of this.solo ? [this.A] : [this.A, this.B]) {
       if (c.power === 'orbit' && c.stage === 'wind' && c.t > 0.15) { c.body.tip('L', U); U.y = Math.max(U.y, c.body.pos.y + 45); this.city.gather(U, 95); if (Math.random() < dt * 30) fx.fire.emit({ x: U.x + (Math.random() - 0.5) * 60, y: 4, z: U.z + (Math.random() - 0.5) * 60, vx: 0, vy: 40, vz: 0, drag: 0.3, life: 0.9, size: 1, streak: 0.09, r: 1.6, g: 1.2, b: 5, a: 0.8 }); } else if (this.city.lifted && !this.A.power && !this.B.power) this.city.scatter(this.city.well, 0.2);
       if (c.power === 'burrow' && c.stage === 'under') { const p = c.body.pos; if (!c.mark || Math.hypot(c.mark.x - p.x, c.mark.z - p.z) > 9) { c.mark = { x: p.x, z: p.z }; fx.crack(p.x, 0, p.z, 34); fx.puff(p.x, 0, p.z, 0.7, 10); fx.spike(p.x, 0, p.z, 8, Math.random() * 6); this.city.shock(p.x, p.z, 0.6, 9); this.rig.shake(0.18); this.sound.footfall(0.5); } }
       if (c.kaiju) c.body.group.visible = !(c.power === 'burrow' && (c.stage === 'under' || c.stage === 'tell'));
       if (c.power === 'noonbreak' && c.stage === 'wind' && Math.random() < dt * 60) { U.set(0, 8.6, 7).applyMatrix4(c.body.bones.chest.matrixWorld); const q = V().randomDirection().multiplyScalar(22); fx.fire.emit({ x: U.x + q.x, y: U.y + q.y, z: U.z + q.z, vx: -q.x * 2.2, vy: -q.y * 2.2, vz: -q.z * 2.2, life: 0.42, size: 0.9, streak: 0.06, r: 6, g: 3.4, b: 1, a: 1 }); }
     }
     const c = this.beamC && this.beamC.beamLen > 0 ? this.beamC : null; this.beamT = damp(this.beamT, c ? 1 : 0, c ? 18 : 12, dt);
-    if (c) { const s = Math.sin(c.body.yaw), k = Math.cos(c.body.yaw); this.b0 = V().set(0, 8.6, 6.6).applyMatrix4(c.body.bones.chest.matrixWorld); this.b1 = V().set(c.body.pos.x + s * c.beamLen, c.body.pos.y + 47, c.body.pos.z + k * c.beamLen); if (c.beamHit) c.foe.body.point('chest', this.b1, c.body.pos); if (c.beamHit || c.beamWall) { const p = this.b1; fx.sparks(p.x, p.y, p.z, 5, [-s, 0.5, -k], 58); if (Math.random() < dt * 24) { fx.flash(p, '#ffb860', 1.1, 13); if (c.beamHit && c.foe.kaiju) fx.blood(p, a1.set(-s, 0.2, -k), 0.3); fx.puff(p.x, p.y, p.z, 0.3, 8); } } this.rig.shake(dt * 2.6); }
+    if (c) { const s = Math.sin(c.body.yaw), k = Math.cos(c.body.yaw); this.b0 = V().set(0, 8.6, 6.6).applyMatrix4(c.body.bones.chest.matrixWorld); this.b1 = V().set(c.body.pos.x + s * c.beamLen, c.body.pos.y + 47, c.body.pos.z + k * c.beamLen); if (c.beamHit) c.foe.body.point('chest', this.b1, c.body.pos); if (c.beamWall && (this.burnT = (this.burnT || 0) - dt) <= 0) { this.burnT = 0.09; const p = this.b1; this.city.blast({ x: p.x + s * 3, y: p.y, z: p.z + k * 3 }, 6.5, 0.8, { x: -s * 12, y: 8, z: -k * 12 }); if (Math.random() < 0.12) this.wreck.fire({ x: p.x, y: p.y - 4, z: p.z }); }
+      if (c.beamHit || c.beamWall) { const p = this.b1; fx.sparks(p.x, p.y, p.z, 5, [-s, 0.5, -k], 58); if (Math.random() < dt * 24) { fx.flash(p, '#ffb860', 1.1, 13); if (c.beamHit && c.foe.kaiju) fx.blood(p, a1.set(-s, 0.2, -k), 0.3); fx.puff(p.x, p.y, p.z, 0.3, 8); } } this.rig.shake(dt * 2.6); }
     if (this.b0) { fx.aimBeam(fx.sun[0], this.b0, this.b1, 4.2 * this.beamT, this.beamT * 0.75, time); fx.aimBeam(fx.sun[1], this.b0, this.b1, 1.7 * this.beamT, this.beamT, time); }
     const t = this.tetherC, live = t && (t.foe.state === 'pulled' || this.tetherT > 0.25); this.tetherT = live && t.foe.state === 'pulled' ? 0.5 : Math.max(0, this.tetherT - dt); if (t && this.tetherT > 0) { t.body.tip('L', U); if (this.tetherHit) t.foe.body.point('chest', W, t.body.pos); else W.set(U.x + Math.sin(t.body.yaw) * 190, U.y - 6, U.z + Math.cos(t.body.yaw) * 190); fx.aimBeam(fx.tetherM, U, W, 1.9, clamp(this.tetherT * 3), time); } else fx.tetherM.visible = false;
   }

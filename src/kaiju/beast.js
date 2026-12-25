@@ -13,6 +13,7 @@ export class Beast extends Giant {
     // Diagonal pairs move together, the hind foot a touch late, which reads as mass.
     this.feet = [['f', 'L', 0], ['h', 'R', 0.08], ['f', 'R', 0.5], ['h', 'L', 0.58]].map(([e, s, at]) => ({ e, s, at, side: s === 'L' ? 1 : -1, r: e === 'f' ? this.rig.fore : this.rig.hind, pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), swing: -1, dur: 0.5, yaw: 0, done: false })); this.place(0, 0, 0);
   }
+  get tall() { return this.fall > 0.5 ? 34 : 54; }
   extent(a) { const c = Math.cos(a); return c > 0 ? lerp(17, 36, c ** 1.6) : lerp(17, 30, (-c) ** 1.6); }
   place(x, z, yaw = 0) { this.pos.set(x, this.world.groundAt(x, z, 1e9), z); this.vel.set(0, 0, 0); this.push.set(0, 0, 0); this.vy = 0; this.yaw = yaw; this.yawRate = 0; this.grounded = true; this.held = false; this.holdTilt = 0; this.fall = 0; this.limp = 0; this.sink = 0; for (const k in this.sp) this.sp[k].x = this.sp[k].v = 0; for (const f of this.feet) { this.home(f, f.pos); f.swing = -1; f.yaw = yaw; } this.pose(0); }
   home(f, out, x = this.pos.x, z = this.pos.z, yaw = this.yaw) { const c = Math.cos(yaw), s = Math.sin(yaw), ox = f.side * f.r.home[0], oz = f.r.home[1]; out.set(x + ox * c + oz * s, 0, z - ox * s + oz * c); out.y = this.pos.y + f.r.foot; return out; }

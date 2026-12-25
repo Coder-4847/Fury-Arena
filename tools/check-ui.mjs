@@ -1,14 +1,21 @@
-// Clicks through the real menus and a phone layout, live loop running. Usage: node tools/check-ui.mjs <outDir>
+// Clicks through the real page. Usage: node tools/check-ui.mjs <outDir> [menus|wreck|phone]. Parts are independent, so they can run side by side.
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import assert from 'node:assert/strict';
-const { chromium, devices } = createRequire(import.meta.url)('playwright'), out = process.argv[2] || '.', port = 4403, srv = spawn('node', ['serve.mjs', '--port', String(port)], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 500));
+const { chromium, devices } = createRequire(import.meta.url)('playwright'), out = process.argv[2] || '.', part = process.argv[3], runs = (x) => !part || part === x, port = 4403 + ['menus', 'wreck', 'phone'].indexOf(part), srv = spawn('node', ['serve.mjs', '--port', String(port)], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 500));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [], url = `http://127.0.0.1:${port}/?q=low`;
-const open = async (o) => { const p = await (await b.newContext(o)).newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); await p.goto(url); await p.waitForFunction(() => window.ironwake, null, { timeout: 60000 }); return p; }, state = (p, s) => p.waitForFunction((x) => ironwake.state === x, s, { timeout: 15000 });
+const open = async (o, extra = '') => { const p = await (await b.newContext(o)).newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); await p.goto(url + extra); await p.waitForFunction(() => window.ironwake, null, { timeout: 60000 }); return p; }, state = (p, s) => p.waitForFunction((x) => ironwake.state === x, s, { timeout: 15000 });
 try {
-  const p = await open({ viewport: { width: 640, height: 400 } });
+  if (runs('menus')) { const p = await open({ viewport: { width: 640, height: 400 } });
   await p.click('#openroster'); assert.equal(await p.locator('.rs').count(), 22); await p.screenshot({ path: `${out}/roster.png` }); await p.click('#roster .go');
   await p.click('#deploy'); await state(p, 'play'); await p.keyboard.press('Escape'); await state(p, 'pause'); await p.keyboard.press('Escape'); await state(p, 'play');
   await p.keyboard.down('KeyW'); await p.waitForFunction(() => ironwake.mech.speed > 5, null, { timeout: 20000 }); await p.keyboard.up('KeyW');
-  await p.keyboard.press('KeyP'); await state(p, 'pause'); await p.click('#psettings'); await p.selectOption('#s-weather', 'dusk'); assert.equal(await p.evaluate(() => ironwake.air.name), 'dusk'); await p.click('#settings .go'); await p.click('#quit'); await state(p, 'title'); await p.close();
-  const m = await open({ ...devices['Pixel 5 landscape'] }); await m.tap('#deploy'); await state(m, 'play'); assert.ok(await m.locator('#touch').isVisible()); await m.screenshot({ path: `${out}/phone.png` }); await m.close();
-  assert.deepEqual(errs, []); console.log('UI checks passed');
+  await p.keyboard.press('KeyP'); await state(p, 'pause'); await p.click('#psettings'); await p.selectOption('#s-weather', 'dusk'); assert.equal(await p.evaluate(() => ironwake.air.name), 'dusk'); await p.click('#settings .go'); await p.click('#quit'); await state(p, 'title'); await p.close(); }
+  // Free roam: wreck a few blocks, then make sure a fresh start puts every brick back.
+  if (runs('wreck')) { const p = await open({ viewport: { width: 640, height: 400 } }, '&manual');
+  await p.selectOption('#foe', 'free'); const sum = () => p.evaluate(() => { let h = 0; const seen = new Set(); for (const b of ironwake.city.solids.list) for (const L of b.parts) if (L) for (const it of L.list) seen.add(it.mesh); for (const m of seen) for (const v of m.instanceMatrix.array) h = (h * 31 + Math.round(v * 100)) | 0; for (const m of seen) for (const v of m.geometry.attributes.aRuin?.array || []) h = (h * 31 + v * 100) | 0; return h; });
+  const clean = await sum(); await p.click('#deploy'); await state(p, 'play'); assert.equal(await p.evaluate(() => ironwake.duel.solo), true);
+  const n = await p.evaluate(() => { const g = ironwake; for (const b of g.city.solids.list.slice(40, 70)) g.city.blast({ x: b.x, y: 8, z: b.z }, 24, 5, { x: 9, y: 9, z: 0 }); g.step(6, 1 / 30); return g.city.ruins.fallen; }); assert.ok(n > 5, 'buildings came down'); assert.notEqual(await sum(), clean); assert.ok(+(await p.textContent('#hfallen')) > 5);
+  await p.evaluate(() => { const g = ironwake, b = g.city.solids.list.find((q) => !q.broken && q.ny <= 5); g.mech.place(b.x - b.hx - 16, b.z, Math.PI / 2); g.step(0.5); g.input.pressed.add('grab'); g.step(1.6); }); assert.ok(await p.evaluate(() => !!ironwake.duel.A.prop), 'holding a building'); assert.match(await p.textContent('#prompt'), /Throw/);
+  await p.keyboard.press('KeyP'); await p.evaluate(() => ironwake.step(0.05)); await state(p, 'pause'); await p.click('#quit'); await state(p, 'title'); assert.equal(await sum(), clean, 'city restored exactly'); await p.close(); }
+  if (runs('phone')) { const m = await open({ ...devices['Pixel 5 landscape'] }); await m.tap('#deploy'); await state(m, 'play'); assert.ok(await m.locator('#touch').isVisible()); await m.screenshot({ path: `${out}/phone.png` }); await m.close(); }
+  assert.deepEqual(errs, []); console.log(`UI checks passed${part ? ': ' + part : ''}`);
 } catch (e) { console.log('FAILED', e.message, errs); process.exitCode = 1; } finally { await b.close(); srv.kill(); }

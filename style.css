@@ -52,3 +52,7 @@ label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:14px;m
 .touching .acts{grid-template-columns:repeat(5,64px);bottom:16px;right:12px;gap:7px}.touching .acts button{min-height:50px;padding:4px;font-size:15px}.touching .readout,.touching #powers{display:none}
 @media(max-width:640px){.foe{top:96px}.ident{width:60vw!important}#rstats{grid-template-columns:1fr}.touching .acts{grid-template-columns:repeat(3,58px)}[data-stick]{width:112px;height:112px}}
 @media(max-height:560px){.pick{grid-template-columns:1fr 1fr;max-width:640px!important}#mstats{display:none}}
+
+/* Destruction */
+#prompt{position:absolute;left:50%;bottom:17%;margin:0;transform:translateX(-50%);opacity:0;transition:opacity .18s;font-size:20px;font-weight:600;background:#0c1215c7;padding:8px 16px 8px 10px;white-space:nowrap}#prompt.on{opacity:1}#prompt kbd{display:inline-block;min-width:26px;padding:0 6px;margin:0 6px 0 4px;text-align:center;font:600 18px Barlow,sans-serif;background:var(--bone,#e8dfcc);color:#12181b}
+.touching #prompt kbd{display:none}.touching #prompt{bottom:auto;top:26%}

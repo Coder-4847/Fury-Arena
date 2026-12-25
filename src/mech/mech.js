@@ -24,7 +24,7 @@ export function reach(upper, lower, L1, L2, target, bend, w, out) {
 
 /** Physics and hooks every giant shares, whatever its shape. */
 export class Giant {
-  initGiant(world, events) { this.world = world; this.events = events; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.push = new THREE.Vector3(); this.yaw = 0; this.yawRate = 0; this.vy = 0; this.grounded = true; this.wall = 0; this.held = false; this.fall = 0; this.time = 0; this.dashT = 0; this.flash = 0; }
+  initGiant(world, events) { this.world = world; this.events = events; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.push = new THREE.Vector3(); this.yaw = 0; this.yawRate = 0; this.vy = 0; this.grounded = true; this.wall = 0; this.held = false; this.fall = 0; this.time = 0; this.dashT = 0; this.flash = 0; this.ram = 0; this.smashed = 0; this.under = false; }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get dashing() { return this.dashT > 0.17; }
   hop(v) { this.vy = v; this.grounded = false; }
@@ -39,11 +39,14 @@ export class Giant {
   /** Shared motion step. Returns true when it handled the body (being carried). */
   slide(dt) {
     if (this.held) return true; const k = Math.exp(-(this.grounded ? 3.6 : 0.6) * dt); this.push.multiplyScalar(k); this.wall = 0;
+    // ram: 0 stops at walls, 1 breaks through at a sprint, 2 is a committed charge, 3 is being thrown.
+    const sp = Math.hypot(this.vel.x + this.push.x, this.vel.z + this.push.z); if (this.under) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.world.fence?.(this.pos, this.vel); return false; }
+    if (this.ram && sp > (this.ram > 1 ? 12 : 25) && this.world.plough) { const n = this.world.plough(this, v2.set((this.vel.x + this.push.x) / sp, 0, (this.vel.z + this.push.z) / sp), sp); if (n) { this.smashed += n; const q = Math.max(0.45, 1 - n * (this.ram > 1 ? 0.011 : 0.014)); this.vel.multiplyScalar(q); this.push.multiplyScalar(q); } }
     this.pos.x += (this.vel.x + this.push.x) * dt; this.pos.z += (this.vel.z + this.push.z) * dt; const v = v1.copy(this.vel).add(this.push), hit = this.world.collide(this.pos, this.radius, v); if (hit > 0) { this.wall = hit; this.vel.x += v.x - this.vel.x - this.push.x; this.vel.z += v.z - this.vel.z - this.push.z; this.push.multiplyScalar(0.3); } return false;
   }
   gravity(dt) {
-    const floor = this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 4); if (this.grounded && floor < this.pos.y - 1.5) this.grounded = false;
-    if (!this.grounded) { this.vy -= 58 * dt; this.pos.y += this.vy * dt; if (this.pos.y <= floor && this.vy < 0) { const v = -this.vy; this.pos.y = floor; this.vy = 0; this.grounded = true; this.touchdown(v); } } else this.pos.y = floor;
+    const floor = this.under ? 0 : this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 4); if (this.grounded && floor < this.pos.y - 1.5) this.grounded = false;
+    if (!this.grounded) { this.vy -= 58 * dt; this.pos.y += this.vy * dt; if (this.pos.y <= floor && this.vy < 0) { const v = -this.vy; if (floor > 1 && (v > 27 || this.fall > 0.4 || this.ram > 2) && this.world.breakFloor?.(this, v)) { this.pos.y = floor - 0.1; this.vy = -v * 0.5; return; } this.pos.y = floor; this.vy = 0; this.grounded = true; this.touchdown(v); } } else { this.pos.y = floor; if (floor > 1) this.world.strain?.(this, dt); }
   }
 }
 
@@ -58,6 +61,7 @@ export class Mech extends Giant {
     this.sp = { drop: S(1.5, 0.42), leanX: S(1.0, 0.5), leanZ: S(1.0, 0.5), sway: S(1.5, 0.8), twist: S(1.25, 0.55), headY: S(1.7, 0.8), armLx: S(1.5, 0.85), armRx: S(1.5, 0.85), elL: S(1.5, 0.8), elR: S(1.5, 0.8), spread: S(1.2, 0.5), roll: S(1.4, 0.55) };
     this.group.rotation.order = 'YXZ'; this.place(0, 0, 0);
   }
+  get tall() { return this.fall > 0.5 ? 26 : 74; }
   extent() { return 12.5; }
   place(x, z, yaw = 0) {
     this.pos.set(x, this.world.groundAt(x, z, 1e9), z); this.vel.set(0, 0, 0); this.vy = 0; this.yaw = yaw; this.grounded = true; this.push.set(0, 0, 0); this.held = false; this.holdTilt = 0; this.fall = 0; this.limp = 0; this.dashT = 0; this.jet = 0; this.fuel = 1; for (const k in this.sp) this.sp[k].x = this.sp[k].v = 0; this.hipY = undefined;
