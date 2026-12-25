@@ -1,34 +1,50 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#d8c7a3">
-  <meta name="description" content="Fury Arena — The Shadow Chronicles. A 2D martial arts tale.">
-  <title>Fury Arena</title>
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
+<meta charset="utf-8">
+<title>Ironwake</title>
+<meta name="claude:search" content="A 3D giant robot game set in a rain-soaked harbour city. The player walks, runs, dashes and jet-jumps a 78 metre machine called Meridian Vow through streets of buildings, traffic and neon signs. Dark, cinematic look; keyboard, gamepad or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11181d">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
-  <canvas id="arena" aria-label="Fury Arena 2D martial arts arena"></canvas>
-  <div id="loading" class="loading"><div class="wordmark">FURY<span>ARENA</span><i>®</i></div><div class="loader"></div><p>UNROLLING THE SCROLL</p></div>
-  <main id="ui"></main>
-  <div id="touch" aria-label="Touch controls" hidden></div>
-  <div id="toast" role="status"></div>
-  <div id="error" role="alert" hidden><h1>We couldn’t start the arena.</h1><p id="error-message"></p><button onclick="location.reload()">Try again</button></div>
-  <script>
-    function showStartupError(message) {
-      document.getElementById('error').hidden = false;
-      document.getElementById('error-message').textContent = message;
-      document.getElementById('loading').hidden = true;
-    }
-    window.addEventListener('error', event => {
-      if (!event.message) return;
-      showStartupError(event.message);
-    });
-    window.addEventListener('unhandledrejection', event => showStartupError(event.reason?.message || 'An unexpected error occurred. Please reload the arena.'));
-    if (location.protocol === 'file:') showStartupError('Run npm start in the project folder, then open http://127.0.0.1:4173. This game needs a static HTTP server.');
-  </script>
-  <script type="module" src="./src/ink/main.js" onerror="showStartupError('Game modules could not load. Run npm start and ensure the vendor folder is present.')"></script>
+<canvas id="stage" aria-label="Game view"></canvas>
+
+<section id="loading"><p>Ironwake</p><div><i></i></div><span id="loadnote">Raising the city</span></section>
+
+<main id="title" hidden>
+  <header><h1>Iron<br>wake</h1><p>Giant machines. Bigger problems.</p></header>
+  <article>
+    <h2 id="mname"></h2><p id="mline"></p>
+    <dl id="mstats"></dl>
+    <p id="mmeta"></p>
+  </article>
+  <nav><button id="deploy" class="go">Deploy</button><button id="openroster">Roster</button><button id="opensettings">Settings</button></nav>
+</main>
+
+<div id="hud" hidden>
+  <div class="ident"><b id="hname"></b><div class="bar hull"><i id="hhull"></i></div><div class="bar fuel"><i id="hfuel"></i></div><small>Hull / jets</small></div>
+  <div class="readout"><b id="hspeed">0</b><small>km/h</small></div>
+  <div class="tally"><b id="hcrush">0</b><small>cars flattened</small></div>
+  <p id="toast" role="status"></p>
+  <p id="hint"></p>
+</div>
+
+<div id="touch" hidden><div data-stick><i></i></div><div class="acts"><button data-act="view">View</button><button data-act="horn">Horn</button><button data-act="dash">Dash</button><button data-act="jump">Jets</button></div><button class="tpause" data-act="pause">Pause</button></div>
+
+<dialog id="pause"><h2>Paused</h2><div class="row"><button id="resume" class="go">Resume</button><button id="psettings">Settings</button><button id="quit">Title screen</button></div>
+  <dl class="keys"><div><dt>W A S D</dt><dd>Walk and turn</dd></div><div><dt>Shift</dt><dd>Run</dd></div><div><dt>Space</dt><dd>Jump, hold for jets</dd></div><div><dt>Q</dt><dd>Thruster dash</dd></div><div><dt>Mouse / arrows</dt><dd>Look, wheel zooms</dd></div><div><dt>V</dt><dd>Change camera</dd></div><div><dt>T</dt><dd>Change weather</dd></div><div><dt>H / L</dt><dd>Horn / headlamps</dd></div></dl></dialog>
+
+<dialog id="settings"><h2>Settings</h2><form method="dialog">
+  <label>Graphics<select id="s-quality"></select></label><label>Weather<select id="s-weather"></select></label>
+  <label>Volume<input id="s-volume" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="s-sensitivity" type="range" min="0.3" max="2.5" step="0.1"></label>
+  <label>Camera shake<input id="s-shake" type="range" min="0" max="1.5" step="0.1"></label><label class="check"><input id="s-invertY" type="checkbox">Invert vertical look</label>
+  <button class="go">Done</button></form></dialog>
+
+<dialog id="roster"><h2>Roster</h2><p>Every fighter spends the same 30 points, so none is simply better. Light and medium robots can kick. Heavy ones cannot.</p><div id="rosterlist"></div><form method="dialog"><button class="go">Close</button></form></dialog>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

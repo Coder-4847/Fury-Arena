@@ -1,0 +1,49 @@
+// Renderer, post chain, quality tiers and the camera operator.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { clamp, lerp, damp, wrapAngle } from '../core/math.js';
+export const QUALITY = { low: { label: 'Low', scale: 0.75, shadow: 1024, rain: 2200, msaa: 0, bloom: false }, medium: { label: 'Medium', scale: 1, shadow: 2048, rain: 5000, msaa: 2, bloom: true }, high: { label: 'High', scale: 1.5, shadow: 3072, rain: 9000, msaa: 4, bloom: true } };
+const lens = { uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform float time, hurt; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec2 c = u - .5; float r = dot(c, c); vec2 o = c * r * (.006 + hurt * .03); vec3 k = vec3(texture2D(tDiffuse, u + o).r, texture2D(tDiffuse, u).g, texture2D(tDiffuse, u - o).b); float l = dot(k, vec3(.3, .59, .11)); k = mix(vec3(l), k, 1.08); k = mix(k, k * k * (3. - 2. * k), .28); k *= 1. - r * .72; k += (h(u * 900. + fract(time)) - .5) * .022; gl_FragColor = vec4(k, 1.); }` };
+
+export class View {
+  constructor(canvas, quality) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false;
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(48, 1, 1.5, 4200); this.rig = new CameraRig(this.camera); this.auto = 1; this.slow = 0; this.fast = 0; this.setQuality(quality); addEventListener('resize', () => this.resize());
+  }
+  setQuality(name) { this.q = QUALITY[name] || QUALITY.high; this.auto = 1; this.composer?.dispose(); this.bloom?.dispose(); const c = this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.msaa })); c.addPass(new RenderPass(this.scene, this.camera)); this.bloom = null; if (this.q.bloom) c.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 1.15)); c.addPass(new OutputPass()); c.addPass(this.lens = new ShaderPass(lens)); this.resize(); }
+  resize() { const w = innerWidth, h = innerHeight, p = Math.min(devicePixelRatio, this.q.scale) * this.auto; this.renderer.setPixelRatio(p); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(p); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  /** Drops internal resolution when frames run long, raises it again when there is room. */
+  pace(dt) { if (dt > 1 / 42) { this.slow += dt; this.fast = 0; } else if (dt < 1 / 56) { this.fast += dt; this.slow = Math.max(0, this.slow - dt); } if (this.slow > 1.5 && this.auto > 0.5) { this.auto = Math.max(0.5, this.auto - 0.14); this.slow = 0; this.ceiling = this.auto + 0.07; this.resize(); } else if (this.fast > 12 && this.auto < Math.min(1, this.ceiling ?? 1)) { this.auto = Math.min(1, this.auto + 0.07); this.fast = 0; this.resize(); } }
+  render(time) { this.lens.uniforms.time.value = time; this.renderer.info.reset(); this.composer.render(); }
+}
+
+export const VIEWS = ['Chase', 'Shoulder', 'Street'];
+class CameraRig {
+  constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.02; this.dist = 118; this.zoom = 1; this.cur = 118; this.trauma = 0; this.t = 0; this.mode = 0; this.look = new THREE.Vector3(0, 50, 0); this.idle = 9; this.street = null; this.shakeScale = 1; this.kickY = 0; this.v = new THREE.Vector3(); this.d = new THREE.Vector3(); }
+  shake(n) { this.trauma = clamp(this.trauma + n); }
+  cycle() { this.mode = (this.mode + 1) % VIEWS.length; this.street = null; return VIEWS[this.mode]; }
+  follow(dt, m, inp, world, opt) {
+    const sens = opt.sensitivity; if (inp.lookX || inp.lookY) { this.yaw = wrapAngle(this.yaw - inp.lookX * sens); this.pitch = clamp(this.pitch + inp.lookY * sens * (opt.invertY ? -1 : 1), -0.32, 1.1); this.idle = 0; } else this.idle += dt;
+    this.zoom = clamp(this.zoom * (1 + inp.zoom * 0.08), 0.6, 1.6); const sp = m.speed; if (this.idle > 1.6 && sp > 6 && inp.y > 0.1) this.yaw = wrapAngle(this.yaw + wrapAngle(m.yaw - this.yaw) * (1 - Math.exp(-0.9 * dt)));
+    const run = clamp((sp - 20) / 40), want = this.v, c = this.cam;
+    if (this.mode === 2) {
+      // A person on the pavement: fixed spot, tilts up, moves on once the giant has passed.
+      if (!this.street || this.street.distanceTo(m.pos) > 210 || (this.street.distanceTo(m.pos) < 26)) { const a = m.yaw + (Math.random() - 0.5) * 0.5; this.d.set(Math.sin(a), 0, Math.cos(a)); this.v.copy(m.pos).setY(3); const far = Math.min(130, world.ray(this.v, this.d, 150) - 6); this.street = new THREE.Vector3(m.pos.x + this.d.x * far, 2.6, m.pos.z + this.d.z * far); this.look.copy(m.pos).setY(m.pos.y + 44); }
+      c.position.copy(this.street); this.look.x = damp(this.look.x, m.pos.x, 5, dt); this.look.z = damp(this.look.z, m.pos.z, 5, dt); this.look.y = damp(this.look.y, m.pos.y + 46, 4, dt); this.setFov(62, dt);
+    } else {
+      const sh = this.mode === 1, D = (sh ? 62 : 118) * this.zoom * lerp(1, 1.1, run), cp = Math.cos(this.pitch), back = this.d.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) + 0.02, -Math.cos(this.yaw) * cp).normalize();
+      this.look.x = damp(this.look.x, m.pos.x, 9, dt); this.look.z = damp(this.look.z, m.pos.z, 9, dt); this.look.y = damp(this.look.y, m.pos.y + (sh ? 62 : 47), 6, dt); const side = sh ? -19 : -9; want.copy(this.look); want.x += Math.cos(this.yaw) * side; want.z -= Math.sin(this.yaw) * side;
+      const clear = Math.max(24, Math.min(D, world.ray(want, back, D + 6) - 6)); this.cur = clear < this.cur ? damp(this.cur, clear, 14, dt) : damp(this.cur, clear, 2.2, dt); if (this.cur > clear + 5) this.cur = clear + 5; c.position.copy(want).addScaledVector(back, this.cur); c.position.y = Math.max(3, c.position.y); this.look2 = (this.look2 || new THREE.Vector3()).copy(want); this.setFov(lerp(48, 56, run) + (m.dashT > 0 ? 7 : 0), dt);
+    }
+    c.lookAt(this.mode === 2 ? this.look : this.look2); this.applyShake(dt);
+  }
+  orbit(dt, target, t) { const c = this.cam, a = 0.62 + Math.sin(t * 0.11) * 0.42; c.position.set(target.x + Math.sin(a) * 104, 15 + Math.sin(t * 0.17) * 6, target.z + Math.cos(a) * 104); const off = innerWidth > 900 ? 25 : 0; this.look.set(target.x - Math.cos(a) * off, innerWidth > 900 ? 45 : 32, target.z + Math.sin(a) * off); this.setFov(innerWidth > innerHeight ? 46 : 68, dt || 9); c.lookAt(this.look); this.applyShake(dt); }
+  setFov(f, dt) { const n = damp(this.cam.fov, f, 5, dt); if (Math.abs(n - this.cam.fov) > 0.005) { this.cam.fov = n; this.cam.updateProjectionMatrix(); } }
+  applyShake(dt) { this.t += dt; this.trauma = Math.max(0, this.trauma - dt * 1.25); const k = this.trauma ** 2 * this.shakeScale, n = (s) => Math.sin(this.t * 31 + s * 17) * 0.6 + Math.sin(this.t * 53 + s * 41) * 0.4; this.cam.position.x += n(1) * k * 2.6; this.cam.position.y = Math.max(2, this.cam.position.y + n(2) * k * 3.6); this.cam.rotation.z += n(3) * k * 0.035; this.cam.rotation.x += n(4) * k * 0.02; }
+}
