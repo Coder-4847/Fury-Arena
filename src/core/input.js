@@ -2,10 +2,11 @@
 import { clamp } from './math.js';
 const KEYS = {
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-  ShiftLeft: 'run', ShiftRight: 'run', Space: 'jump', KeyQ: 'dash', KeyV: 'view', KeyH: 'horn', KeyT: 'weather', KeyL: 'lamps',
+  ShiftLeft: 'run', ShiftRight: 'run', Space: 'jump', KeyQ: 'dash', KeyV: 'view', KeyH: 'horn', KeyT: 'weather', KeyN: 'lamps',
+  KeyJ: 'light', KeyK: 'heavy', KeyL: 'kick', KeyU: 'grab', KeyF: 'block', KeyE: 'lock', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3',
   Escape: 'pause', KeyP: 'pause', ArrowLeft: 'camL', ArrowRight: 'camR', ArrowUp: 'camU', ArrowDown: 'camD',
 };
-const PAD = { 0: 'jump', 1: 'dash', 3: 'horn', 4: 'lamps', 8: 'view', 9: 'pause', 10: 'run', 12: 'weather' };
+const PAD = { 0: 'jump', 1: 'kick', 2: 'light', 3: 'heavy', 4: 'block', 5: 'dash', 6: 'grab', 8: 'view', 9: 'pause', 10: 'run', 11: 'lock', 12: 'p2', 13: 'lamps', 14: 'p1', 15: 'p3' };
 const dead = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;
 
 export class Input {
@@ -25,6 +26,7 @@ export class Input {
     let drag = null;
     surface.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
+      if (e.pointerType === 'mouse' && (e.button === 0 || e.button === 2)) this.pressed.add(e.button ? 'heavy' : 'light');
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try { surface.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       if (e.pointerType === 'mouse') { try { surface.requestPointerLock()?.catch?.(() => {}); } catch { /* sandboxed: dragging still works */ } }
@@ -83,7 +85,7 @@ export class Input {
     if (kx || ky) this.addLook(kx * dt * 900, ky * dt * 600);
     const l = Math.max(1, Math.hypot(x, y));
     const out = { x: clamp(x / l, -1, 1), y: clamp(y / l, -1, 1), run: on('run') || Math.hypot(this.stick.x, this.stick.y) > 0.92, lookX: this.look.x, lookY: this.look.y,
-      zoom: this.zoom, pressed: this.pressed, hold: { jump: on('jump') } };
+      zoom: this.zoom, pressed: this.pressed, hold: { jump: on('jump'), block: on('block') } };
     this.look = { x: 0, y: 0 }; this.zoom = 0; this.pressed = new Set();
     return out;
   }

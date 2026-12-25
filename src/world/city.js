@@ -108,7 +108,7 @@ export class City {
   }
   groundAt(x, z, below) { return this.solids.groundAt(x, z, below); }
   collide(p, r, v) { return this.solids.collide(p, r, v); }
-  ray(o, d, m) { return this.solids.ray(o, d, m); }
+  ray(o, d, m, pad) { return this.solids.ray(o, d, m, pad); }
   crate(x, y, z, sx, sy, sz, color, ry = 0) { this.boxes.push([mat(x, y + sy / 2, z, sx, sy, sz, ry).clone(), new THREE.Color(color)]); }
   inst(geo, material, n, shadow = true) { const m = new THREE.InstancedMesh(geo, material, Math.max(1, n)); m.count = n; m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); return m; }
 
@@ -178,7 +178,7 @@ export class City {
     const pool = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.poolMat = new THREE.MeshBasicMaterial({ map: glowDot(), color: '#ff9d4a', transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: true }); this.poolMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * 5.);'); }; this.pools = this.inst(pool, this.poolMat, lamps.length, false);
     lamps.forEach((l, i) => this.setLamp(i));
     const rr = rng(4), blobs = []; for (let i = 0; i < 6; i++) { const g = new THREE.IcosahedronGeometry(rr.range(1.4, 2.2), 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const s = 0.82 + 0.36 * Math.abs(Math.sin(p.getX(k) * 7 + p.getY(k) * 11 + p.getZ(k) * 5)); p.setXYZ(k, p.getX(k) * s, p.getY(k) * s * 0.85, p.getZ(k) * s); } g.computeVertexNormals(); blobs.push(moved(g, rr.range(-1.4, 1.4), rr.range(4, 6.6), rr.range(-1.4, 1.4))); }
-    this.trees = trees; this.treeMesh = this.inst(merge([moved(cyl(0.18, 0.32, 4.4, 7), 0, 2.2, 0), ...blobs], ['#3a2a1e', '#26402a', '#2e4a2c', '#223a28', '#35512f', '#2a4530', '#314a2a']), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), trees.length); trees.forEach(([x, y, z, s], i) => this.treeMesh.setMatrixAt(i, mat(x, y, z, s, s, s, i)));
+    for (const t of trees) t[4] = t[3]; this.trees = trees; this.treeMesh = this.inst(merge([moved(cyl(0.18, 0.32, 4.4, 7), 0, 2.2, 0), ...blobs], ['#3a2a1e', '#26402a', '#2e4a2c', '#223a28', '#35512f', '#2a4530', '#314a2a']), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), trees.length); trees.forEach(([x, y, z, s], i) => this.treeMesh.setMatrixAt(i, mat(x, y, z, s, s, s, i)));
   }
   setLamp(i) { const l = this.lamps[i]; this.lampMesh.setMatrixAt(i, mat(l.x, 0, l.z, 1, 1, 1, l.ry, l.down * 1.5)); this.lampMesh.instanceMatrix.needsUpdate = true; const k = l.down ? 0 : 1; this.bulbs.setMatrixAt(i, mat(l.x, 0, l.z, k, k, k, l.ry)); this.bulbs.instanceMatrix.needsUpdate = true; this.pools.setMatrixAt(i, mat(l.x + Math.sin(l.ry) * 2.8, 0.12, l.z + Math.cos(l.ry) * 2.8, 19 * k, 1, 19 * k)); this.pools.instanceMatrix.needsUpdate = true; }
 
@@ -188,7 +188,7 @@ export class City {
     this.lanes = [];
     for (let k = -HALF - 1; k <= HALF; k++) { const x = k * PITCH + PITCH / 2; for (const [o, d] of [[4, 1], [11.4, 1], [-4, -1], [-11.4, -1]]) { const lane = []; for (let z = -EDGE + r() * 30; z < EDGE; z += r.range(22, 70)) lane.push(cars.length), cars.push({ x: x - o, z, y: 0, vy: 0, d, v: 0, max: r.range(11, 15), ry: d > 0 ? 0 : Math.PI, rx: 0, rz: 0, moving: true, len: r.chance(0.12) ? 2 : 1 }); this.lanes.push(lane); } }
     for (let k = -HALF; k < HALF; k++) for (let b = -HALF; b <= HALF; b++) for (const s of [-1, 1]) for (let o = -34; o <= 34; o += 6.4) if (r.chance(0.5)) cars.push({ x: b * PITCH + o, z: k * PITCH + PITCH / 2 + s * 20.6, y: 0, vy: 0, d: 0, v: 0, ry: Math.PI / 2 * s, rx: 0, rz: 0, len: 1 });
-    this.cars = cars; for (const c of cars) { c.vrx = c.vrz = 0; c.flat = 0; c.alarm = 0; c.seed = r(); }
+    this.cars = cars; for (const c of cars) { c.vrx = c.vrz = 0; c.flat = 0; c.alarm = 0; c.seed = r(); c.home = { x: c.x, z: c.z, moving: c.moving }; }
     this.carMesh = this.inst(this.carGeo, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.28 }), cars.length); cars.forEach((c, i) => this.carMesh.setColorAt(i, C.set(c.len > 1 ? r.pick(['#d9d6cc', '#c77f1d', '#3d6b8f']) : r.pick(paints))));
     const light = (z, col) => merge([-0.68, 0.68].map((x) => slab(0.42, 0.2, 0.08, x, 0.85, z, 'zZxX')), [col, col]);
     this.headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2d8').multiplyScalar(5) }); this.tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2010').multiplyScalar(3) }); this.heads = this.inst(light(2.38, '#fff'), this.headMat, cars.length, false); this.tails = this.inst(light(-2.38, '#fff'), this.tailMat, cars.length, false);
@@ -219,6 +219,9 @@ export class City {
     this.trees.forEach((t, i) => { if (t[3] > 0 && Math.hypot(t[0] - x, t[2] - z) < crush) { this.treeMesh.setMatrixAt(i, mat(t[0], 0.3, t[2], t[3], t[3], t[3], i, 1.45)); t[3] = 0; this.treeMesh.instanceMatrix.needsUpdate = true; } });
     return out;
   }
+  /** Gravity well: cars within r leave the ground and circle a moving point. */
+  gather(p, r) { this.well = p; for (const c of this.cars) if (!c.flat && Math.hypot(c.x - p.x, c.z - p.z) < r && (this.lifted ||= []).length < 26) { this.lifted.push(c); c.held = 1; c.moving = false; c.v = 0; c.oa = Math.atan2(c.x - p.x, c.z - p.z); c.or = Math.hypot(c.x - p.x, c.z - p.z); } }
+  scatter(p, k = 1) { for (const c of this.lifted || []) { c.held = 0; const a = Math.atan2(c.x - p.x, c.z - p.z); c.hx = Math.sin(a) * (40 + c.seed * 60) * k; c.hz = Math.cos(a) * (40 + c.seed * 60) * k; c.vy = -30 * k + c.seed * 30; c.vrx = (c.seed - 0.5) * 14; c.vrz = (0.5 - c.seed) * 11; c.wreck = true; } this.lifted = null; }
   update(dt, giants) {
     this.time += dt; cityUniforms.uTime.value = this.time; this.beaconMat.color.setRGB(Math.sin(this.time * 2.4) > 0.2 ? 7 : 0.25, 0.1, 0.05);
     for (const lane of this.lanes) for (let i = 0; i < lane.length; i++) {
@@ -229,10 +232,14 @@ export class City {
       c.v += clamp(want - c.v, -20 * dt, 6 * dt); if (c.y <= 0) c.z += c.v * c.d * dt; if (c.z * c.d > EDGE) c.z -= c.d * EDGE * 2; c.dirty = true;
     }
     this.cars.forEach((c, i) => {
-      if (c.vy || c.y > 0) { c.vy -= 24 * dt; c.y += c.vy * dt; c.rz += c.vrz * dt; c.rx += c.vrx * dt; if (c.y <= 0) { c.y = 0; c.vy = c.vy < -3 ? -c.vy * 0.28 : 0; c.vrx = c.vrz = 0; } c.dirty = true; } else if (c.rz || c.rx) { const k = Math.exp(-10 * dt); c.rz = Math.abs(c.rz) < 0.003 ? 0 : c.rz * k; c.rx = Math.abs(c.rx) < 0.003 ? 0 : c.rx * k; c.dirty = true; }
+      if (c.held) { const w = this.well, k = 1 - Math.exp(-3.4 * dt); c.oa += dt * (2 + 26 / (6 + c.or)); c.or += (11 + c.seed * 13 - c.or) * k; c.x += (w.x + Math.sin(c.oa) * c.or - c.x) * k * 2; c.z += (w.z + Math.cos(c.oa) * c.or - c.z) * k * 2; c.y += (w.y - 6 + c.seed * 14 - c.y) * k; c.rx += dt * 2 * (c.seed + 0.3); c.rz += dt * 1.7; c.dirty = true; }
+      else if (c.hx) { c.x += c.hx * dt; c.z += c.hz * dt; const q = Math.exp(-1.4 * dt); c.hx *= q; c.hz *= q; if (c.y <= 0) { c.hx = 0; c.hz = 0; c.flat = 0.55; c.rx = c.rz = 0; } }
+      if (c.held) ; else if (c.vy || c.y > 0) { c.vy -= 24 * dt; c.y += c.vy * dt; c.rz += c.vrz * dt; c.rx += c.vrx * dt; if (c.y <= 0) { c.y = 0; c.vy = c.vy < -3 ? -c.vy * 0.28 : 0; c.vrx = c.vrz = 0; } c.dirty = true; } else if (c.rz || c.rx) { const k = Math.exp(-10 * dt); c.rz = Math.abs(c.rz) < 0.003 ? 0 : c.rz * k; c.rx = Math.abs(c.rx) < 0.003 ? 0 : c.rx * k; c.dirty = true; }
       if (c.alarm > 0) { c.alarm -= dt; c.dirty = true; } if (c.dirty) { this.setCar(i); c.dirty = false; }
     });
     for (const m of [this.carMesh, this.heads, this.tails]) m.instanceMatrix.needsUpdate = true;
   }
+  /** Puts every car, lamp and tree back for a rematch. */
+  restore() { this.lifted = null; this.cars.forEach((c, i) => { Object.assign(c, c.home, { y: 0, vy: 0, v: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, flat: 0, alarm: 0, held: 0, hx: 0, hz: 0 }); this.setCar(i); }); this.lamps.forEach((l, i) => { if (l.down) { l.down = 0; this.setLamp(i); } }); this.trees.forEach((t, i) => { if (!t[3]) { t[3] = t[4]; this.treeMesh.setMatrixAt(i, mat(t[0], t[1], t[2], t[3], t[3], t[3], i)); } }); this.treeMesh.instanceMatrix.needsUpdate = true; }
   mood(p, env) { this.ground.envMap = env; this.ground.envMapIntensity = p.env * 0.45; cityUniforms.uLit.value = p.lit; cityUniforms.uWet.value = p.wet; cityUniforms.uNight.value = p.night; this.poolMat.opacity = 0.34 * p.night; this.bulbMat.color.set('#ffc27a').multiplyScalar(lerp(0.6, 6, p.night)); this.headMat.color.set('#fff2d8').multiplyScalar(lerp(1.4, 6, p.night)); this.sea.color.set(p.sea); }
 }

@@ -41,3 +41,14 @@ label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:14px;m
 @media(max-width:640px){.keys{grid-template-columns:1fr}.tally{top:96px!important}#title{background:linear-gradient(0deg,#0c1215f2,#0c121540 60%)}#title article{margin-top:auto;margin-bottom:16px}#title h1{font-size:76px}label{grid-template-columns:110px 1fr}}
 @media(max-height:560px){#title h1{font-size:54px}#title header p,#mline,#mmeta{display:none}#title h2{font-size:26px}#mstats{margin:6px 0}#mstats div{font-size:14px;line-height:1.25}}
 .touching .tally{display:none}
+
+/* Fight HUD */
+.pick{display:grid;gap:6px;margin:0 0 4px}.pick label{grid-template-columns:92px 1fr;min-height:0}.pick select{width:100%;min-height:42px}
+.bar{position:relative;overflow:hidden}.bar u,.bar i{position:absolute;inset:0;transform-origin:0 50%}.bar u{background:var(--rust)}.power{height:9px}.power i{background:#8d7bff}
+.foe{right:28px;top:24px;width:min(440px,46vw);text-align:right}.foe .bar{transform:skewX(24deg)}.foe .bar *{transform-origin:100% 50%}.foe .hull i{background:#e98a5e}
+#powers{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:3px;font-size:16px}#powers li{opacity:.5}#powers li.ok{opacity:1}#powers kbd{display:inline-block;width:22px;font:600 16px Barlow,sans-serif;color:#b8adff}
+#combo{left:28px;top:44%;opacity:0;transition:opacity .25s}#combo.on{opacity:1}#hud #combo b{font-size:78px}
+#toast.bad{color:#ff9a72}#rstats{grid-template-columns:1fr 1fr;margin-bottom:24px}
+.touching .acts{grid-template-columns:repeat(5,64px);bottom:16px;right:12px;gap:7px}.touching .acts button{min-height:50px;padding:4px;font-size:15px}.touching .readout,.touching #powers{display:none}
+@media(max-width:640px){.foe{top:96px}.ident{width:60vw!important}#rstats{grid-template-columns:1fr}.touching .acts{grid-template-columns:repeat(3,58px)}[data-stick]{width:112px;height:112px}}
+@media(max-height:560px){.pick{grid-template-columns:1fr 1fr;max-width:640px!important}#mstats{display:none}}

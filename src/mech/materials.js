@@ -8,12 +8,13 @@ export const wetness = { value: 0 };
 function hull(color, { metal = 0.35, rough = 1, wear = 1, normal = 1 } = {}) {
   maps ||= panelMaps();
   const m = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, map: maps.map, normalMap: maps.normalMap, roughnessMap: maps.roughnessMap, normalScale: new THREE.Vector2(normal, normal) });
+  m.userData.hurt = { value: 0 };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uWear = { value: wear }; s.uniforms.uWet = wetness;
+    s.uniforms.uWear = { value: wear }; s.uniforms.uWet = wetness; s.uniforms.uHurt = m.userData.hurt;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float wear; varying float vWear; varying vec3 vObj; varying float vUp; varying float vWy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear; vObj = position; vUp = normalize(mat3(modelMatrix) * normal).y; vWy = (modelMatrix * vec4(position, 1.)).y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uWear, uWet; varying float vWear; varying vec3 vObj; varying float vUp, vWy; float gBare;
+      uniform float uWear, uWet, uHurt; varying float vWear; varying vec3 vObj; varying float vUp, vWy; float gBare;
       float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1)),f.x),f.y),f.z); }`)
@@ -22,7 +23,8 @@ function hull(color, { metal = 0.35, rough = 1, wear = 1, normal = 1 } = {}) {
         gBare = uWear * clamp(vWear * smoothstep(.28, .62, nA * .6 + nB * .4) + smoothstep(.735, .8, nA * .55 + nB * .45), 0., 1.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .41, .4), gBare);
         float grime = smoothstep(.35, .8, n3(vObj * vec3(.9, .22, .9) + 9.)) * .42 + smoothstep(26., 0., vWy) * .4 * nB;
-        diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .36, .3), grime);`)
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .36, .3), grime);
+        float burn = smoothstep(1.02 - uHurt * .62, 1.12 - uHurt * .55, n3(vObj * .42 + 70.) * .72 + nA * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .016, .015), burn * .88); gBare *= 1. - burn * .6;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .34, gBare); roughnessFactor = mix(roughnessFactor + grime * .25, .17, uWet * (.4 + .45 * max(vUp, 0.)));`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .95, gBare);');

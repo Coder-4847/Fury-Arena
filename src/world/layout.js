@@ -63,11 +63,11 @@ export class Solids {
     return hit;
   }
   /** Distance along a ray to the first wall, or max. */
-  ray(o, d, max) {
+  ray(o, d, max, pad = 0) {
     let best = max;
     for (const b of this.list) {
       let a = 0, c = best;
-      for (const [p, v, lo, hi] of [[o.x, d.x, b.x - b.hx, b.x + b.hx], [o.z, d.z, b.z - b.hz, b.z + b.hz], [o.y, d.y, 0, b.top]]) {
+      for (const [p, v, lo, hi] of [[o.x, d.x, b.x - b.hx, b.x + b.hx], [o.z, d.z, b.z - b.hz, b.z + b.hz], [o.y, d.y, 0, b.top + pad]]) {
         if (Math.abs(v) < 1e-7) { if (p < lo || p > hi) { a = 1; c = 0; } } else { const t1 = (lo - p) / v, t2 = (hi - p) / v; a = Math.max(a, Math.min(t1, t2)); c = Math.min(c, Math.max(t1, t2)); }
         if (a > c) break;
       }

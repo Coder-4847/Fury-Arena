@@ -1,7 +1,7 @@
 // Original creatures. Same stat budget as the machines; built in Phases 2 and 4.
 const S = (armor, power, speed, reach, energy) => ({ armor, power, speed, reach, energy });
 export const KAIJU = [
-  { id: 'harrowmaw', name: 'Harrowmaw', class: 'heavy', height: 68, mass: 2800, stats: S(8, 8, 5, 5, 4), body: 'Plough-jawed quadruped', powers: ['Burrow charge', 'Furrow quake'] },
+  { id: 'harrowmaw', name: 'Harrowmaw', class: 'heavy', height: 68, mass: 2800, stats: S(8, 8, 5, 5, 4), body: 'Plough-jawed quadruped', powers: ['Burrow charge', 'Furrow quake'], built: true },
   { id: 'cinderback', name: 'Cinderback', class: 'super', height: 80, mass: 3500, stats: S(9, 8, 2, 4, 7), body: 'Volcano-shelled brute', powers: ['Lava vents', 'Ash cloud'] },
   { id: 'mirelung', name: 'Mirelung', class: 'medium', height: 72, mass: 2200, stats: S(5, 5, 5, 8, 7), body: 'Bloated swamp stalker', powers: ['Acid spit', 'Gas bladder'] },
   { id: 'thornmother', name: 'Thornmother', class: 'heavy', height: 76, mass: 2700, stats: S(7, 5, 4, 7, 7), body: 'Bramble-hided matriarch', powers: ['Brood pods', 'Quill volley'] },

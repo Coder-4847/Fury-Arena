@@ -25,25 +25,29 @@ export class View {
 
 export const VIEWS = ['Chase', 'Shoulder', 'Street'];
 class CameraRig {
-  constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.02; this.dist = 118; this.zoom = 1; this.cur = 118; this.trauma = 0; this.t = 0; this.mode = 0; this.look = new THREE.Vector3(0, 50, 0); this.idle = 9; this.street = null; this.shakeScale = 1; this.kickY = 0; this.v = new THREE.Vector3(); this.d = new THREE.Vector3(); }
+  constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.02; this.dist = 118; this.zoom = 1; this.cur = 118; this.trauma = 0; this.t = 0; this.mode = 0; this.look = new THREE.Vector3(0, 50, 0); this.idle = 9; this.street = null; this.shakeScale = 1; this.punch = 0; this.v = new THREE.Vector3(); this.d = new THREE.Vector3(); }
   shake(n) { this.trauma = clamp(this.trauma + n); }
   cycle() { this.mode = (this.mode + 1) % VIEWS.length; this.street = null; return VIEWS[this.mode]; }
-  follow(dt, m, inp, world, opt) {
+  follow(dt, m, inp, world, opt, foe = null) {
     const sens = opt.sensitivity; if (inp.lookX || inp.lookY) { this.yaw = wrapAngle(this.yaw - inp.lookX * sens); this.pitch = clamp(this.pitch + inp.lookY * sens * (opt.invertY ? -1 : 1), -0.32, 1.1); this.idle = 0; } else this.idle += dt;
-    this.zoom = clamp(this.zoom * (1 + inp.zoom * 0.08), 0.6, 1.6); const sp = m.speed; if (this.idle > 1.6 && sp > 6 && inp.y > 0.1) this.yaw = wrapAngle(this.yaw + wrapAngle(m.yaw - this.yaw) * (1 - Math.exp(-0.9 * dt)));
+    // Locked on: swing round so the opponent stays in frame, a little off the player's shoulder.
+    let far = 0; if (foe) { const dx = foe.pos.x - m.pos.x, dz = foe.pos.z - m.pos.z; far = Math.hypot(dx, dz); const to = Math.atan2(dx, dz), off = lerp(0.86, 0.42, clamp((far - 70) / 130)); if ((this.sideT = (this.sideT || 0) - dt) < 0) { this.sideT = 0.6; const room = (s) => { const y = to + s * off; return world.ray(this.v.copy(m.pos).setY(m.pos.y + 47), this.d.set(-Math.sin(y), 0.1, -Math.cos(y)), 140, 14); }, cur = this.side ||= -1; if (room(-cur) > room(cur) + 35) this.side = -cur; }
+      if (this.idle > 0.7) this.yaw = wrapAngle(this.yaw + wrapAngle(to + this.side * off - this.yaw) * (1 - Math.exp(-2.6 * dt))); this.pitch += this.idle > 2 ? (0.07 - this.pitch) * (1 - Math.exp(-1.2 * dt)) : 0; }
+    const foc = this.foc ||= new THREE.Vector3(), pull = foe ? 0.5 : 0; foc.copy(m.pos); if (foe) foc.lerp(foe.pos, Math.min(pull, 62 / Math.max(far, 1)));
+    this.zoom = clamp(this.zoom * (1 + inp.zoom * 0.08), 0.6, 1.6); const sp = m.speed; if (!foe && this.idle > 1.6 && sp > 6 && inp.y > 0.1) this.yaw = wrapAngle(this.yaw + wrapAngle(m.yaw - this.yaw) * (1 - Math.exp(-0.9 * dt)));
     const run = clamp((sp - 20) / 40), want = this.v, c = this.cam;
     if (this.mode === 2) {
       // A person on the pavement: fixed spot, tilts up, moves on once the giant has passed.
       if (!this.street || this.street.distanceTo(m.pos) > 210 || (this.street.distanceTo(m.pos) < 26)) { const a = m.yaw + (Math.random() - 0.5) * 0.5; this.d.set(Math.sin(a), 0, Math.cos(a)); this.v.copy(m.pos).setY(3); const far = Math.min(130, world.ray(this.v, this.d, 150) - 6); this.street = new THREE.Vector3(m.pos.x + this.d.x * far, 2.6, m.pos.z + this.d.z * far); this.look.copy(m.pos).setY(m.pos.y + 44); }
       c.position.copy(this.street); this.look.x = damp(this.look.x, m.pos.x, 5, dt); this.look.z = damp(this.look.z, m.pos.z, 5, dt); this.look.y = damp(this.look.y, m.pos.y + 46, 4, dt); this.setFov(62, dt);
     } else {
-      const sh = this.mode === 1, D = (sh ? 62 : 118) * this.zoom * lerp(1, 1.1, run), cp = Math.cos(this.pitch), back = this.d.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) + 0.02, -Math.cos(this.yaw) * cp).normalize();
-      this.look.x = damp(this.look.x, m.pos.x, 9, dt); this.look.z = damp(this.look.z, m.pos.z, 9, dt); this.look.y = damp(this.look.y, m.pos.y + (sh ? 62 : 47), 6, dt); const side = sh ? -19 : -9; want.copy(this.look); want.x += Math.cos(this.yaw) * side; want.z -= Math.sin(this.yaw) * side;
-      const clear = Math.max(24, Math.min(D, world.ray(want, back, D + 6) - 6)); this.cur = clear < this.cur ? damp(this.cur, clear, 14, dt) : damp(this.cur, clear, 2.2, dt); if (this.cur > clear + 5) this.cur = clear + 5; c.position.copy(want).addScaledVector(back, this.cur); c.position.y = Math.max(3, c.position.y); this.look2 = (this.look2 || new THREE.Vector3()).copy(want); this.setFov(lerp(48, 56, run) + (m.dashT > 0 ? 7 : 0), dt);
+      const sh = this.mode === 1, D = (sh ? 62 : 118 + (foe ? Math.min(85, 8 + far * 0.36) : 0)) * this.zoom * lerp(1, 1.1, run), cp = Math.cos(this.pitch), back = this.d.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) + 0.02, -Math.cos(this.yaw) * cp).normalize();
+      this.look.x = damp(this.look.x, foc.x, 8, dt); this.look.z = damp(this.look.z, foc.z, 8, dt); this.look.y = damp(this.look.y, Math.max(0, foc.y) + (sh ? 62 : 47), 6, dt); const side = foe ? 0 : sh ? -19 : -9; want.copy(this.look); want.x += Math.cos(this.yaw) * side; want.z -= Math.sin(this.yaw) * side;
+      const clear = Math.max(24, Math.min(D, world.ray(want, back, D + 6, 12) - 6)); this.cur = clear < this.cur ? damp(this.cur, clear, 14, dt) : damp(this.cur, clear, 2.2, dt); if (this.cur > clear + 5) this.cur = clear + 5; c.position.copy(want).addScaledVector(back, this.cur); c.position.y = Math.max(3, c.position.y); this.look2 = (this.look2 || new THREE.Vector3()).copy(want); this.setFov(lerp(48, 56, run) + (m.dashT > 0 ? 7 : 0) - this.punch, dt);
     }
     c.lookAt(this.mode === 2 ? this.look : this.look2); this.applyShake(dt);
   }
   orbit(dt, target, t) { const c = this.cam, a = 0.62 + Math.sin(t * 0.11) * 0.42; c.position.set(target.x + Math.sin(a) * 104, 15 + Math.sin(t * 0.17) * 6, target.z + Math.cos(a) * 104); const off = innerWidth > 900 ? 25 : 0; this.look.set(target.x - Math.cos(a) * off, innerWidth > 900 ? 45 : 32, target.z + Math.sin(a) * off); this.setFov(innerWidth > innerHeight ? 46 : 68, dt || 9); c.lookAt(this.look); this.applyShake(dt); }
   setFov(f, dt) { const n = damp(this.cam.fov, f, 5, dt); if (Math.abs(n - this.cam.fov) > 0.005) { this.cam.fov = n; this.cam.updateProjectionMatrix(); } }
-  applyShake(dt) { this.t += dt; this.trauma = Math.max(0, this.trauma - dt * 1.25); const k = this.trauma ** 2 * this.shakeScale, n = (s) => Math.sin(this.t * 31 + s * 17) * 0.6 + Math.sin(this.t * 53 + s * 41) * 0.4; this.cam.position.x += n(1) * k * 2.6; this.cam.position.y = Math.max(2, this.cam.position.y + n(2) * k * 3.6); this.cam.rotation.z += n(3) * k * 0.035; this.cam.rotation.x += n(4) * k * 0.02; }
+  applyShake(dt) { this.t += dt; this.punch = Math.max(0, this.punch - dt * 26); this.trauma = Math.max(0, this.trauma - dt * 1.25); const k = this.trauma ** 2 * this.shakeScale, n = (s) => Math.sin(this.t * 31 + s * 17) * 0.6 + Math.sin(this.t * 53 + s * 41) * 0.4; this.cam.position.x += n(1) * k * 2.6; this.cam.position.y = Math.max(2, this.cam.position.y + n(2) * k * 3.6); this.cam.rotation.z += n(3) * k * 0.035; this.cam.rotation.x += n(4) * k * 0.02; }
 }

@@ -71,6 +71,12 @@ export function crackDecal() {
   return tex(c, true, false);
 }
 
+/** Spilled kaiju blood: a ragged pool with thrown droplets. */
+export function splatDecal() {
+  const n = 256, [c, x] = canvas(n), r = rng(31), m = n / 2; x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283, d = 54 + Math.sin(a * 3 + 1) * 13 + Math.sin(a * 7) * 11 + Math.sin(a * 13) * 5; x.lineTo(m + Math.cos(a) * d, m + Math.sin(a) * d); } x.fill();
+  for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = r.range(52, 116), s = r.range(1.5, 8) * (1.25 - d / 130); x.beginPath(); x.ellipse(m + Math.cos(a) * d, m + Math.sin(a) * d, s * 2.1, s, a, 0, 7); x.fill(); } return tex(c, false, false);
+}
+
 /** Sheet of invented shop and billboard signs. */
 export const SIGN_COLS = 4, SIGN_ROWS = 6;
 export function signAtlas() {
