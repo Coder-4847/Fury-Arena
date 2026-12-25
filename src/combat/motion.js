@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/math.js';
 import { THROW, PRY } from '../data/moves.js';
 import { POWERS } from '../data/powers.js';
+import { FINISHERS } from '../data/finishers.js';
 
 const KEYS = ['twist', 'lean', 'side', 'drop', 'rear', 'neck', 'jaw', 'thrust', 'tail'], v = new THREE.Vector3(), w = new THREE.Vector3();
 const easeIn = (t) => t * t * (2.2 - 1.2 * t), easeOut = (t) => 1 - (1 - t) ** 3;
@@ -19,7 +20,7 @@ export class Motion {
     const c = this.c, o = this.out; o.spin = o.wings = o.heads = 0; for (const k in o.limbs) o.limbs[k].live = false; const target = {};
     if (c.state === 'strike' && c.cur) this.strike(c.cur, c.t);
     else {
-      if (c.state === 'grab') this.grab(c, target); else if (c.state === 'pry') this.pry(c, target); else if (c.prop) this.hoist(c, target, 1); else if (c.state === 'power') this.power(c, target);
+      if (c.state === 'finish') this.finish(c, target); else if (c.state === 'finished') this.suffer(c, target); else if (c.state === 'dazed') this.dazed(c, target); else if (c.state === 'grab') this.grab(c, target); else if (c.state === 'pry') this.pry(c, target); else if (c.prop) this.hoist(c, target, 1); else if (c.state === 'power') this.power(c, target);
       const k = 1 - Math.exp(-11 * dt); for (const n of KEYS) o[n] = lerp(o[n], target[n] || 0, dt ? k : 1);
     }
     for (const k in o.limbs) if (!o.limbs[k].live) o.limbs[k].w = 0; return o;
@@ -36,6 +37,38 @@ export class Motion {
     else if (t < h) P.copy(this.T).addScaledVector(F, easeOut((t - b) / s.hold)); else { P.copy(this.T).add(F); weight = 1 - smooth((t - h) / s.rec); }
     const x = { pole: s.pole, tip: s.tip, pitch: s.limb[0] === 'K' ? (t < a ? 0.5 : -0.75) * weight : 0 }; this.limb(s.limb, P, weight, x);
     if (s.both && !this.c.lost('armL') && !this.c.lost('armR')) this.limb('L', P.clone().add(this.local([s.span || 5, 0, 0], w).sub(this.c.body.pos)), weight, x);
+  }
+  /** Swaying, guard gone, barely upright. */
+  dazed(c, T) { const t = c.body.time, on = smooth(c.t / 0.4); T.lean = (0.34 + Math.sin(t * 1.6) * 0.08) * on; T.twist = Math.sin(t * 1.1) * 0.3 * on; T.side = Math.cos(t * 1.1) * 0.08; T.drop = (6 + Math.sin(t * 2.2) * 2) * on; T.neck = 0.4 * on; T.jaw = 0.5; T.rear = -0.06; if (!c.body.rig.fore) for (const s of [1, -1]) this.limb(s > 0 ? 'L' : 'R', this.local([s * 15, 25 + Math.sin(t * 1.4 + s) * 2, 6], new THREE.Vector3()), on * 0.9); }
+  /** On the receiving end of a finisher. */
+  suffer(c, T) {
+    const f = c.foe, t = f.t, up = (a, z) => smooth((t - a) / (z - a)), beast = !!c.body.rig.fore, jolt = (at) => t > at && t < at + 0.5 ? Math.exp(-(t - at) * 7) * Math.sin((t - at) * 40) : 0, beats = FINISHERS[c.fin].beats, shake = beats.reduce((s, b) => s + jolt(b[0]), 0);
+    if (c.fin === 'skull') { let k = 0; for (const [b, w] of beats) if (t >= b) k = w === 'burst' ? 0.55 : Math.min(1, k * 0.6 + 0.6) * (1 - 0.4 * up(b + 0.15, b + 0.8)); T.lean = 0.5 * k + 0.08; T.neck = beast ? 0.9 * k - 0.1 : 0.7 * k; T.drop = 13 * k; T.jaw = 0.6; T.side = shake * 0.2; T.rear = -0.1 * k; }
+    else if (c.fin === 'maul') { const k = up(0.55, 0.85); T.lean = -0.3 * k + shake * 0.2; T.twist = Math.sin(t * 13) * 0.45 * up(1.4, 1.6) * (1 - up(2.9, 3.1)); T.drop = 7 * k; T.neck = -0.5 * k; }
+    else { const k = up(0.45, 1.15), gone = up(3, 3.5) * (c.fin === 'blast' ? 0 : 1); T.rear = (0.95 - gone * 0.12) * k + shake * 0.08; T.neck = (-0.75 + gone * 1.3) * k + shake * 0.2; T.jaw = 1 - gone * 0.5; T.lean = beast ? 0 : -0.26 * k + gone * 0.5 + shake * 0.12; T.drop = 3 * k + gone * 6; T.twist = shake * 0.15; T.tail = shake; }
+    // Clawing at whatever has hold of it, then not.
+    const grip = up(0.7, 1.2) * (1 - up(3, 3.4)); if (grip > 0.01 && f.grasp && !beast) { const p = f.grasp; if (!c.lost('armL')) this.limb('L', p.clone().add(w.set(0, -3, 0)), grip * 0.85, { pole: 'out' }); if (!c.lost('armR') && c.fin !== 'blast') this.limb('R', this.local([-17, 34 + shake * 8, 14], new THREE.Vector3()), grip * 0.7, { pole: 'out' }); }
+    if (beast && grip > 0.01) for (const s of [1, -1]) this.limb(s > 0 ? 'FL' : 'FR', this.local([s * 21, 40 + Math.sin(t * 9 + s) * 5, 27], new THREE.Vector3()), grip * 0.6);
+  }
+  finish(c, T) {
+    const f = c.foe, t = c.t, p = FINISHERS[c.fin], up = (a, z) => smooth((t - a) / (z - a)), R = !c.lost('armR'), m = R ? -1 : 1, main = R ? 'R' : 'L', two = !c.armless && !c.lost('armL') && R, P = new THREE.Vector3(), Q = new THREE.Vector3(), rec = 1 - up(p.end - 0.9, p.end - 0.1);
+    const hand = (side, at, k) => this.limb(side, at.clone(), k, { pole: 'out' }), brace = (k) => { if (!two) return; f.vital(Q); const y = c.body.yaw; Q.x += Math.cos(y) * 10; Q.z -= Math.sin(y) * 10; Q.y += 6; hand('L', Q, k); };
+    if (c.fin === 'heart' || c.fin === 'core') {
+      const wind = up(0.6, 1.1), in_ = easeIn(clamp((t - 1.24) / 0.16)), out = up(3, 3.28), high = up(3.25, 3.9), crush = up(4.32, 4.42), jerk = t > 1.4 && t < 3 ? Math.sin(t * 34) * 0.8 + [2.05, 2.55].reduce((s, b) => s + (t > b - 0.12 && t < b + 0.3 ? Math.sin((t - b + 0.12) / 0.42 * Math.PI) * 5 : 0), 0) : 0;
+      f.vital(P); const y = c.body.yaw, s = Math.sin(y), z = Math.cos(y); P.x -= s * (jerk - 2); P.z -= z * (jerk - 2); this.local([m * 19, 50, -12], Q); const at = Q.clone().lerp(P, in_); if (out > 0) { this.local([m * 11, 58, 13], Q); at.lerp(Q, out); this.local([m * 12, 82, 17], Q); at.lerp(Q, high); }
+      hand(main, at, up(0.35, 0.8) * rec); brace(up(0.25, 0.6) * (1 - up(3.05, 3.4))); T.twist = m * (-0.55 * wind * (1 - in_) + 0.35 * in_ * (1 - out) - 0.35 * out * (1 - high)); T.lean = (0.12 + 0.2 * in_ * (1 - out) - 0.22 * out) * rec; T.drop = (5 * wind * (1 - out) + 2 * crush) * rec; T.neck = -0.25 * high * rec; T.jaw = 0.5; return;
+    }
+    if (c.fin === 'skull') {
+      let k = 0; const beats = p.beats.map((b) => b[0]); for (const b of beats) { const lead = b === beats[2] ? 0.95 : 0.6; if (t > b - lead && t < b) k = t < b - 0.17 ? up(b - lead, b - 0.3) : 1 - easeIn((t - b + 0.17) / 0.17) * 2; else if (t >= b && t < b + 0.4) k = -1 + up(b + 0.12, b + 0.4); }
+      f.skull(P); P.y += 3; this.local([0, 98, k > 0 ? 2 : 14], Q); const at = k >= 0 ? this.local([0, 62, 20], new THREE.Vector3()).lerp(Q, k) : this.local([0, 62, 20], new THREE.Vector3()).lerp(P, -k), y = c.body.yaw; T.lean = k > 0 ? -0.26 * k : -0.62 * k; T.drop = k < 0 ? -8 * k : 1; T.neck = k > 0 ? -0.3 * k : -0.5 * k; T.jaw = 0.6; if (c.armless) { T.lean *= 1.3; return; }
+      for (const s of two ? [1, -1] : [m]) hand(s > 0 ? 'L' : 'R', Q.copy(at).add(w.set(Math.cos(y) * s * 3.6, 0, -Math.sin(y) * s * 3.6)), up(0.1, 0.45) * rec); return;
+    }
+    if (c.fin === 'blast') {
+      const kick = up(2.7, 2.78) * (1 - up(2.95, 3.6)); f.vital(P); this.local([m * 8, 55, 12], Q); const back = this.local([m * 17, 50, -14], new THREE.Vector3()), at = back.lerp(P, easeIn(clamp((t - 0.6) / 0.2))); at.lerp(Q, kick * 0.7); if (t > 0.8 && t < 2.7) { const j = (t - 0.8) * 0.5; at.x += Math.sin(t * 70) * j; at.y += Math.sin(t * 83) * j; }
+      hand(main, at, up(0.2, 0.55) * (1 - up(3.1, 3.9))); brace(up(0.25, 0.6) * (1 - up(2.6, 2.75))); T.twist = m * (0.3 - 0.8 * kick); T.lean = 0.22 - 0.5 * kick; T.drop = 6; return;
+    }
+    const bite = up(0.45, 0.72), rend = up(3, 3.2), sh = up(1.4, 1.55) * (1 - up(2.8, 3)); T.jaw = t < 0.72 ? up(0, 0.4) : t < 3.9 ? 0.22 : 0.22 + 0.7 * up(3.9, 4.2) * rec; T.rear = (0.42 * bite - 0.15 * rend) * rec; T.neck = (-0.35 * up(0, 0.4) + 0.75 * bite - 0.95 * rend) * rec; T.thrust = 0.8 * bite * (1 - rend); T.twist = Math.sin(t * 13) * 0.55 * sh + 0.8 * rend * rec; T.drop = 3 * bite; T.lean = 0.3 * bite;
+    f.vital(P); const y = c.body.yaw; for (const s of [1, -1]) { Q.copy(P).add(w.set(Math.cos(y) * s * 10, 6, -Math.sin(y) * s * 10)); if (c.body.rig.fore) this.limb(s > 0 ? 'FL' : 'FR', Q.clone(), bite * (1 - up(3.3, 3.8)) * 0.9); else if (!c.lost(s > 0 ? 'armL' : 'armR')) hand(s > 0 ? 'L' : 'R', Q, bite * rec); }
   }
   /** Arms up under a building. */
   hoist(c, T, k) { T.lean = -0.1; T.drop = 4; const sway = Math.sin(c.body.time * 1.7) * 1.4; for (const s of [1, -1]) this.limb(s > 0 ? 'L' : 'R', this.local([s * 13, lerp(40, 85, k) + sway, lerp(30, 3, k)], new THREE.Vector3()), 1, { pole: 'out' }); }

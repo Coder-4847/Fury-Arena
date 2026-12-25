@@ -2,10 +2,11 @@
 import { clamp } from '../core/math.js';
 import { POWERS } from '../data/powers.js';
 import { styleOf } from '../data/styles.js';
+import { finishersFor } from '../data/finishers.js';
 export const SKILL = {
-  easy: { label: 'Recruit', think: 0.8, block: 0.18, parry: 0.02, string: 0.35, power: 0.45, dodge: 0.1 },
-  normal: { label: 'Veteran', think: 0.42, block: 0.42, parry: 0.1, string: 0.65, power: 0.8, dodge: 0.28 },
-  hard: { label: 'Ace', think: 0.2, block: 0.66, parry: 0.26, string: 0.92, power: 1, dodge: 0.5 },
+  easy: { label: 'Recruit', think: 0.8, block: 0.18, parry: 0.02, string: 0.35, power: 0.45, dodge: 0.1, finish: 0.35 },
+  normal: { label: 'Veteran', think: 0.42, block: 0.42, parry: 0.1, string: 0.65, power: 0.8, dodge: 0.28, finish: 0.65 },
+  hard: { label: 'Ace', think: 0.2, block: 0.66, parry: 0.26, string: 0.92, power: 1, dodge: 0.5, finish: 0.95 },
 };
 const down0 = (f) => f.out || f.hidden;
 export class Brain {
@@ -18,6 +19,8 @@ export class Brain {
       this.reacted = true; const t = foe.cur.wind + foe.cur.hit - foe.t, x = this.r();
       if (!me.busy && gap < 34 && t > 0) { if (x < k.parry) { this.guard = t + 0.15; this.delay = Math.max(0, t - 0.12); } else if (x < k.block) { this.guard = t + 0.35; this.delay = 0; } else if (x < k.block + k.dodge * 0.4) out.dash = true; }
     }
+    // An opponent on its last legs: walk in and end it.
+    if (foe.state !== 'dazed') this.mercy = null; else { this.mercy ??= this.r() < k.finish ? 0.35 + k.think : -1; if (this.mercy > 0 && !me.busy && !me.prop) { this.mercy = Math.max(0.001, this.mercy - dt); out.mx = Math.sin(yaw); out.mz = Math.cos(yaw); out.run = gap > 45; if (gap < 14) out.mx = out.mz = 0; if (this.mercy <= 0.001 && fight.canFinish(me)) { const l = finishersFor(me, foe); out.finish = l[Math.floor(this.r() * l.length)]; } return out; } }
     if (foe.state === 'power' && ['beam', 'cone', 'charge', 'dive'].includes(POWERS[foe.power]?.type) && foe.stage !== 'end' && !me.busy && this.r() < dt * 3 * k.dodge) { out.dash = true; out.mx = Math.cos(yaw) * this.circle; out.mz = -Math.sin(yaw) * this.circle; return out; }
     if (fight.waves.some((w) => w.c === foe) && this.r() < dt * 6 * k.dodge) out.jump = true; if (foe.hidden && foe.stage === 'tell' && this.r() < dt * 9 * k.dodge) out.dash = true;
     // Get out of anything about to go off underfoot, and swat at nothing while it cannot see.

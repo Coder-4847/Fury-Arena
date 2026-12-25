@@ -8,6 +8,7 @@ import { ROBOTS } from '../src/data/robots.js';
 import { KAIJU } from '../src/data/kaiju.js';
 import { tune } from '../src/data/classes.js';
 import { rng } from '../src/core/math.js';
+import { FINISHERS, finishersFor } from '../src/data/finishers.js';
 import { Dummy } from './dummy.js';
 
 const ALL = [...ROBOTS, ...KAIJU], by = (id) => ALL.find((f) => f.id === id), open = { ray: (o, d, m) => m };
@@ -29,4 +30,15 @@ test('limbs come off, moves adapt, and at most three are ever cut away', () => {
 });
 test('every fighter can finish a fight, and limbs are lost along the way', () => {
   let lost = 0, n = 0; for (const [i, d] of ALL.entries()) for (const e of [ALL[(i + 7) % 22], ALL[(i + 12) % 22]]) { const r = rng(i * 9 + 3), f = setup(d, e, 110, { sever: () => lost++ }, r), a = new Brain(f.a, f, 'normal', r), b = new Brain(f.b, f, 'normal', r); let t = 0; while (!f.over && t < 400) { const x = a.update(1 / 30), y = b.update(1 / 30); run(f, 1 / 31, () => x, () => y, 1 / 30); t += 1 / 30; } assert.ok(f.over, `${d.name} vs ${e.name} never ended`); n++; } console.log(`${n} fights, ${(lost / n).toFixed(1)} limbs lost each`); assert.ok(lost / n > 0.4 && lost / n < 5);
+});
+const near = (a, b) => { const f = setup(by(a), by(b), 44); f.b.spent = true; f.b.hp = f.b.maxHp * 0.1; return f; };
+test('a solid blow leaves a fighter reeling instead of dead, once', () => {
+  const heard = [], f = setup(by('meridian'), by('harrowmaw'), 40, { dazed: () => heard.push('dazed') }); f.b.hp = f.b.maxHp * 0.16; f.hurt(f.a, f.b, 500, 'strike'); assert.ok(f.b.hp > 0); assert.ok(!f.over); run(f, 0.5); assert.equal(f.b.state, 'dazed'); assert.deepEqual(heard, ['dazed']);
+  const slow = setup(by('meridian'), by('harrowmaw')); slow.b.reeling = true; run(slow, 2); assert.equal(slow.b.state, 'dazed'); run(slow, 2); assert.equal(slow.b.state, 'idle'); const mash = setup(by('meridian'), by('harrowmaw')); mash.a.reeling = true; run(mash, 1.6, () => ({ light: true })); assert.notEqual(mash.a.state, 'dazed', 'mashing breaks out early'); f.hurt(f.a, f.b, 500, 'strike'); assert.ok(f.over, 'the second time counts');
+});
+test('every finisher runs to the end, only when it is allowed, and nothing interrupts it', () => {
+  for (const [a, b, list] of [['meridian', 'harrowmaw', ['heart', 'skull', 'blast']], ['kestrel', 'tallow', ['core', 'skull', 'blast']], ['harrowmaw', 'meridian', ['maul']], ['undertow', 'volt', ['core', 'skull']]]) {
+    assert.deepEqual(finishersFor(near(a, b).a, near(a, b).b), list); for (const id of list) { const f = near(a, b), beats = []; f.on.beat = (c, v, w) => beats.push(w); assert.equal(f.finish(f.a, id), false, 'not while it can still fight'); f.b.to('dazed', 3); assert.ok(f.finish(f.a, id), id); f.stun(f.a, 1, 0, 0); f.launch(f.b, 30, 30, 0); f.hurt(f.b, f.a, 9999, 'power'); f.hurt(f.a, f.b, 9999, 'rubble'); f.bury(f.b, 40); assert.equal(f.a.state, 'finish'); assert.equal(f.b.state, 'finished'); assert.ok(f.a.hp > 0 && f.b.hp > 0); run(f, FINISHERS[id].end + 0.2); assert.ok(f.over && f.winner === f.a, id); assert.equal(f.b.state, 'ko'); assert.equal(f.a.state, 'idle'); assert.equal(beats.length, FINISHERS[id].beats.length); }
+  }
+  const g = near('meridian', 'harrowmaw'); g.a.parts.armL.gone = g.a.parts.armR.gone = true; assert.deepEqual(finishersFor(g.a, g.b), ['skull'], 'no arms, use your head'); const far = near('meridian', 'harrowmaw'); far.b.body.pos.z = 160; far.b.to('dazed', 3); assert.equal(far.canFinish(far.a), false);
 });

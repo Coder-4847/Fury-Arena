@@ -1,5 +1,5 @@
 const KEY = 'ironwake.settings.v1';
-export const DEFAULTS = { quality: 'high', weather: 'storm', volume: 0.7, sensitivity: 1, shake: 1, invertY: false, robot: 'meridian' };
+export const DEFAULTS = { quality: 'high', weather: 'auto', arena: 'city', volume: 0.7, sensitivity: 1, shake: 1, invertY: false, robot: 'meridian' };
 export function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};

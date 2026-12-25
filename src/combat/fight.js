@@ -3,10 +3,11 @@ import { clamp, wrapAngle } from '../core/math.js';
 import { STRIKES, THROW, PRY, RUBBLE, pickStrike, mirror } from '../data/moves.js';
 import { POWERS, KIT } from '../data/powers.js';
 import { partsOf, REACHES } from '../data/parts.js';
+import { FINISH, FINISHERS, finishersFor, chosen } from '../data/finishers.js';
 import { runPower, runField } from './powers.js';
 
 const PARRY = 0.2, BUFFER = 0.32;
-const FREE = new Set(['idle', 'block']), OUT = new Set(['down', 'rise', 'ko', 'held', 'thrown']);
+const FREE = new Set(['idle', 'block']), OUT = new Set(['down', 'rise', 'ko', 'held', 'thrown', 'finished']), STAGED = new Set(['finish', 'finished']);
 
 export class Combatant {
   constructor(body, data, tune) {
@@ -14,7 +15,7 @@ export class Combatant {
   }
   reset() {
     Object.assign(this, { hp: this.tune.hull, maxHp: this.tune.hull, energy: this.tune.reactor * 0.6, maxEnergy: this.tune.reactor, guard: 100, maxPoise: this.kaiju ? 90 : 50, poise: this.kaiju ? 90 : 50, poiseT: 0,
-      state: 'idle', t: 0, dur: 0, cur: null, landed: false, last: null, lastT: 9, buffer: null, bufferT: 0, blocking: false, blockT: 9, safe: 0, stunHits: 0, stunT: 9, combo: 0, comboDmg: 0, comboT: 9, cool: {}, root: null, power: null, stage: '', hidden: false, reel: 0, reelSide: 0, wave: null, shot: 0, hopped: false, hooked: false, drag: 1, buffs: {}, decoys: 0, ail: { slow: 0, burn: 0, root: 0, blind: 0, soft: 0, chill: 0, frozen: 0 }, beamLen: 0, dealt: 0, best: 0, prop: null, buried: 0, buriedT: 0 });
+      state: 'idle', t: 0, dur: 0, cur: null, landed: false, last: null, lastT: 9, buffer: null, bufferT: 0, blocking: false, blockT: 9, safe: 0, stunHits: 0, stunT: 9, combo: 0, comboDmg: 0, comboT: 9, cool: {}, root: null, power: null, stage: '', hidden: false, reel: 0, reelSide: 0, wave: null, shot: 0, hopped: false, hooked: false, drag: 1, buffs: {}, decoys: 0, ail: { slow: 0, burn: 0, root: 0, blind: 0, soft: 0, chill: 0, frozen: 0 }, beamLen: 0, dealt: 0, best: 0, prop: null, buried: 0, buriedT: 0, fin: null, beat: 0, reeling: false, spent: false });
     this.parts = {}; for (const p of this.partList) { const hp = this.maxHp * p.share; this.parts[p.key] = { ...p, hp, max: hp, gone: false }; }
   }
   lost(k) { return !!this.parts[k]?.gone; }
@@ -47,6 +48,8 @@ export class Fight {
     this.think(p, cp || {}, dt); this.think(q, cq || {}, dt); this.advance(p, dt); this.advance(q, dt); runField(this, dt); this.separate();
   }
   think(c, cmd, dt) {
+    if (STAGED.has(c.state)) { c.buffer = null; return; } if (cmd.finish && this.finish(c, cmd.finish === true ? chosen(finishersFor(c, c.foe), cmd) : cmd.finish)) return;
+    if (c.state === 'dazed') { c.buffer = null; for (const k of ['light', 'heavy', 'kick', 'grab', 'jump', 'dash']) if (cmd[k]) c.t += FINISH.shake; return; }
     for (const k of ['light', 'heavy', 'kick', 'grab', 'p1', 'p2', 'p3']) if (cmd[k]) { c.buffer = k; c.bufferT = BUFFER; }
     if (cmd.strike) { c.buffer = '#' + cmd.strike; c.bufferT = 0.12; } if (cmd.power) { c.buffer = '!' + cmd.power; c.bufferT = 0.12; }
     if ((c.bufferT -= dt) < 0) c.buffer = null;
@@ -67,9 +70,15 @@ export class Fight {
     if (!s) return s; const L = s.limb, side = L.endsWith('L') ? 'L' : 'R', leg = L[0] === 'K', key = L === 'L' || L === 'R' ? 'arm' + side : leg ? 'leg' + side : L === 'T' ? 'tail' : null; if (!key || !c.lost(key)) return s;
     if (L === 'T') return STRIKES[c.data.plan === 'beast' ? 'body slam' : 'swipe']; const other = (leg ? 'leg' : 'arm') + (side === 'L' ? 'R' : 'L'); if (!c.lost(other)) return mirror(s); return STRIKES[c.kaiju ? 'lunging bite' : 'headbutt'];
   }
+  /** Is the opponent finished if this one steps in now? */
+  canFinish(c) { const f = c.foe; return this.live && !this.over && !c.busy && c.body.grounded && !c.hidden && !c.body.dashing && f.body.grounded && !f.hidden && !(f.safe > 0) && (f.state === 'dazed' || (f.spent && f.hp <= f.maxHp * FINISH.at && f.state === 'stun')) && this.gap(c) < FINISH.reach && this.offAngle(c) < FINISH.angle && Math.abs(f.body.pos.y - c.body.pos.y) < 8; }
+  finish(c, id) {
+    const f = c.foe; if (!this.canFinish(c) || !finishersFor(c, f).includes(id)) return false; this.drop(c); this.drop(f); c.buffer = f.buffer = null; c.blocking = f.blocking = false; f.buffs = {}; for (const k in f.ail) f.ail[k] = c.ail[k] = 0;
+    c.to('finish', FINISHERS[id].end); f.to('finished', 99); c.fin = f.fin = id; c.beat = 0; f.reel = c.reel = 0; this.emit('finish', c, f, id); return true;
+  }
   /** Damage also wears down one part of the body. Only a solid blow can actually take it off. */
   wound(f, dmg, { aim = 'chest', limb = '', strong = false, yaw = null } = {}) {
-    if (this.over || f.hp <= 0) return; const behind = yaw !== null && Math.abs(wrapAngle(yaw - f.body.yaw)) < 0.9, side = limb.endsWith('R') ? 'L' : limb.endsWith('L') ? 'R' : this.rand() < 0.5 ? 'L' : 'R', up = (k) => f.parts[k] && !f.parts[k].gone; let key = null;
+    if (this.over || f.hp <= 0 || STAGED.has(f.state)) return; const behind = yaw !== null && Math.abs(wrapAngle(yaw - f.body.yaw)) < 0.9, side = limb.endsWith('R') ? 'L' : limb.endsWith('L') ? 'R' : this.rand() < 0.5 ? 'L' : 'R', up = (k) => f.parts[k] && !f.parts[k].gone; let key = null;
     if (behind && up('tail')) key = 'tail'; else for (const r of REACHES[aim] || REACHES.chest) { const list = r === 'limb' ? ['limbA', 'limbB', 'limbC'] : r === 'tail' || r === 'head' || r === 'horns' ? [r] : [r + side, r + (side === 'L' ? 'R' : 'L')]; key = list.find(up); if (key && this.rand() < 0.75) break; }
     if (!key) return; const p = f.parts[key]; p.hp -= dmg * 0.85; if (p.hp > 0) return; if (!strong) { p.hp = 1; return; } if (p.cut && Object.values(f.parts).filter((o) => o.gone && o.cut).length >= 3) { p.hp = 1; return; }
     p.hp = 0; p.gone = true; if (key.startsWith('arm')) this.drop(f); if (key === 'head') f.tune = { ...f.tune, recharge: f.tune.recharge * 0.6 }; this.emit('sever', f.foe, f, p); f.foe.energy = Math.min(f.foe.maxEnergy, f.foe.energy + 12);
@@ -94,6 +103,7 @@ export class Fight {
     const a = c.ail; for (const k in a) if (k !== 'chill') a[k] = Math.max(0, a[k] - dt); a.chill = Math.max(0, a.chill - dt * 0.12); if (a.burn > 0 && c.state !== 'ko') { c.burnT = (c.burnT || 0) - dt; if (c.burnT <= 0) { c.burnT = 0.5; this.hurt(f, c, 4.5, 'burn'); if (c.state === 'ko') return; } }
     if (c.state !== 'ko' && c.state !== 'power') c.energy = Math.min(c.maxEnergy, c.energy + c.tune.recharge * 0.42 * dt);
     if (!c.blocking) c.guard = Math.min(100, c.guard + 16 * dt); if ((c.poiseT -= dt) < 0) c.poise = Math.min(c.maxPoise, c.poise + 26 * dt);
+    if (c.reeling && c.body.grounded && !c.hidden && c.state !== 'ko' && (FREE.has(c.state) || (c.state === 'stun' && c.t > 0.25))) { c.reeling = false; c.to('dazed', FINISH.daze); c.stunHits = 0; this.emit('dazed', c); }
     c.root = null; c.faceRate = 0; const fwd = (v) => { c.root = { x: Math.sin(B.yaw) * v, z: Math.cos(B.yaw) * v }; };
     if (c.state === 'strike') {
       const s = c.cur, at = s.wind + s.hit; c.faceRate = c.t < s.wind ? 3.4 : 0;
@@ -104,6 +114,10 @@ export class Fight {
       if (c.stage === 'hold') { if (f.state !== 'held') { c.to('idle'); return; } fwd(0); c.faceRate = 0; const k = c.t / THROW.hold; f.body.carry(c.body, k); if (k >= 1) { f.body.release(); this.launch(f, 62, 25, B.yaw); f.throwDmg = THROW.dmg * c.tune.damage; c.stage = 'done'; c.t = 0; this.emit('thrown', c, f); } }
       else if (c.stage === 'done') { fwd(0); if (c.t > THROW.rec) c.to('idle'); }
       else if (!c.landed && c.t >= THROW.wind) { c.landed = true; const ok = this.gap(c) < THROW.reach && this.offAngle(c) < 0.8 && f.body.grounded && !f.out && !f.safe && !f.hidden && f.body.pos.y - B.pos.y < 6; if (ok && f.state === 'grab') { this.stun(f, 0.5, B.yaw, 26); this.stun(c, 0.5, B.yaw + Math.PI, 26); this.emit('clash', c, f); } else if (ok) { this.drop(f); f.to('held'); c.t = 0; c.stage = 'hold'; f.body.seize?.(); this.emit('grabbed', c, f); } } else if (c.t > THROW.wind + THROW.rec) c.to('idle');
+    } else if (c.state === 'finish') {
+      const p = FINISHERS[c.fin]; fwd(0); c.faceRate = c.t < 0.6 ? 4 : 0; while (c.beat < p.beats.length && c.t >= p.beats[c.beat][0]) { const [t, what] = p.beats[c.beat++]; this.emit('beat', c, f, what, c.beat - 1); if (t >= p.kill && !this.over) this.hurt(c, f, f.hp + 1, 'finish'); } if (c.t >= p.end) c.to('idle');
+    } else if (c.state === 'finished') { fwd(0); c.faceRate = f.t < 0.6 ? 4 : 0;
+    } else if (c.state === 'dazed') { fwd(0); if (c.t > c.dur) { c.to('idle'); c.safe = 0.5; c.poise = c.maxPoise; c.energy = Math.min(c.maxEnergy, c.energy + 30); this.emit('rallied', c); }
     } else if (c.state === 'pry') { fwd(0); c.faceRate = c.landed ? 0 : 1; if (!c.landed && c.t >= PRY.rip) { c.landed = true; c.prop = this.world.rip?.(B) || null; if (!c.prop) { c.to('idle'); return; } this.emit('ripped', c, c.prop); } if (c.t > PRY.end) c.to('idle');
     } else if (c.state === 'power') runPower(this, c, dt, fwd);
     else if (c.state === 'held') { if (!(f.state === 'grab' || (f.state === 'power' && f.stage === 'hold'))) { B.release?.(); this.launch(c, 6, 4, B.yaw + Math.PI); } }
@@ -150,18 +164,21 @@ export class Fight {
   }
   /** n cells of falling building land on f. */
   bury(f, n) {
-    if (f.hidden || f.state === 'ko' || f.state === 'held') return; if (this.time - f.buriedT > 4) f.buried = 0; f.buriedT = this.time; const room = RUBBLE.cap - f.buried, dmg = Math.min(room, n * RUBBLE.cell * (f.out ? 0.4 : 1)); if (dmg <= 0) return; f.buried += dmg; this.hurt(f.foe, f, dmg, 'rubble');
+    if (f.hidden || f.state === 'ko' || f.state === 'held' || STAGED.has(f.state)) return; if (this.time - f.buriedT > 4) f.buried = 0; f.buriedT = this.time; const room = RUBBLE.cap - f.buried, dmg = Math.min(room, n * RUBBLE.cell * (f.out ? 0.4 : 1)); if (dmg <= 0) return; f.buried += dmg; this.hurt(f.foe, f, dmg, 'rubble');
     if (f.state !== 'ko' && f.buried > RUBBLE.floor && !f.out && !f.safe) this.launch(f, 8, 5, f.body.yaw + Math.PI);
   }
-  stun(f, dur, yaw, push, soft = false, turn = 0) { if (f.state === 'ko') return; if (f.hidden) return; this.drop(f); if (!(soft && f.state === 'stun' && f.dur - f.t > dur)) f.to('stun', dur); f.blocking = false; if (!soft) { f.stunHits++; f.stunT = 0; f.reel = 1; f.reelSide = turn; } else f.reel = Math.max(f.reel, 0.5); f.reelYaw = yaw; f.body.shove(Math.sin(yaw) * push, Math.cos(yaw) * push); }
-  launch(f, push, up, yaw) { this.drop(f); f.body.smashed = 0; f.to('thrown'); f.blocking = false; f.walled = false; f.throwDmg = 0; f.reelYaw = yaw; f.reel = 1; f.fallDir = Math.cos(wrapAngle(yaw - f.body.yaw)) > 0 ? 1 : -1; f.body.fling(Math.sin(yaw) * push, up * (f.kaiju ? 0.8 : 1), Math.cos(yaw) * push); }
+  stun(f, dur, yaw, push, soft = false, turn = 0) { if (f.state === 'ko' || STAGED.has(f.state)) return; if (f.hidden) return; this.drop(f); if (!(soft && f.state === 'stun' && f.dur - f.t > dur)) f.to('stun', dur); f.blocking = false; if (!soft) { f.stunHits++; f.stunT = 0; f.reel = 1; f.reelSide = turn; } else f.reel = Math.max(f.reel, 0.5); f.reelYaw = yaw; f.body.shove(Math.sin(yaw) * push, Math.cos(yaw) * push); }
+  launch(f, push, up, yaw) { if (STAGED.has(f.state)) return; this.drop(f); f.body.smashed = 0; f.to('thrown'); f.blocking = false; f.walled = false; f.throwDmg = 0; f.reelYaw = yaw; f.reel = 1; f.fallDir = Math.cos(wrapAngle(yaw - f.body.yaw)) > 0 ? 1 : -1; f.body.fling(Math.sin(yaw) * push, up * (f.kaiju ? 0.8 : 1), Math.cos(yaw) * push); }
   hurt(c, f, dmg, kind) {
-    if (f.hp <= 0 || f.state === 'ko' || this.over) return; dmg *= f.mod('take') * (f.ail.soft > 0 ? 1.18 : 1); f.hp = Math.max(0, f.hp - dmg); c.dealt += dmg; c.comboDmg += dmg; c.best = Math.max(c.best, c.combo); this.emit('damage', c, f, dmg, kind);
+    if (f.hp <= 0 || f.state === 'ko' || this.over || (STAGED.has(f.state) && kind !== 'finish')) return; if (kind !== 'finish') dmg *= f.mod('take') * (f.ail.soft > 0 ? 1.18 : 1);
+    // The first time a solid blow takes someone this low they hang on by a thread, reeling, wide open.
+    if (!f.spent && (kind === 'strike' || kind === 'power') && f.hp - dmg <= f.maxHp * FINISH.at) { f.spent = f.reeling = true; dmg = Math.min(dmg, Math.max(0, f.hp - f.maxHp * FINISH.floor)); }
+    f.hp = Math.max(0, f.hp - dmg); c.dealt += dmg; c.comboDmg += dmg; c.best = Math.max(c.best, c.combo); this.emit('damage', c, f, dmg, kind);
     if (f.hp <= 0) { this.over = true; this.winner = c; this.drop(f); if (f.state === 'held') f.body.release?.(); f.hidden = false; f.to('ko'); f.fallDir = Math.cos(wrapAngle(this.bearing(c) - f.body.yaw)) > 0 ? 1 : -1; this.emit('ko', c, f); }
   }
   /** Bodies are solid to each other. */
   separate() {
-    const { a, b } = this; if (a.hidden || b.hidden || a.state === 'held' || b.state === 'held' || Math.abs(a.body.pos.y - b.body.pos.y) > 48 || a.state === 'ko' || b.state === 'ko') return;
+    const { a, b } = this; if (a.hidden || b.hidden || STAGED.has(a.state) || STAGED.has(b.state) || a.state === 'held' || b.state === 'held' || Math.abs(a.body.pos.y - b.body.pos.y) > 48 || a.state === 'ko' || b.state === 'ko') return;
     const g = this.gap(a); if (g >= 0) return; const y = this.bearing(a), wa = b.data.mass / (a.data.mass + b.data.mass), sx = Math.sin(y), sz = Math.cos(y); a.body.pos.x += sx * g * wa; a.body.pos.z += sz * g * wa; b.body.pos.x -= sx * g * (1 - wa); b.body.pos.z -= sz * g * (1 - wa);
   }
 }

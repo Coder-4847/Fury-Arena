@@ -3,6 +3,7 @@ import { View } from './render/view.js';
 import { Atmosphere, WEATHER } from './render/atmosphere.js';
 import { Effects } from './render/effects.js';
 import { City } from './world/city.js';
+import { PLACES } from './world/places.js';
 import { wetness } from './mech/materials.js';
 import { Wreckage } from './render/wreckage.js';
 import { Duel } from './combat/duel.js';
@@ -16,18 +17,18 @@ import { UI, $ } from './ui/ui.js';
 const settings = loadSettings(), qs = new URLSearchParams(location.search);
 if (!localStorageHas() && matchMedia('(pointer: coarse)').matches) settings.quality = 'low';
 function localStorageHas() { try { return !!localStorage.getItem('ironwake.settings.v1'); } catch { return false; } }
-if (qs.has('q')) settings.quality = qs.get('q'); if (qs.has('w')) settings.weather = qs.get('w');
+if (qs.has('q')) settings.quality = qs.get('q'); if (qs.has('w')) settings.weather = qs.get('w'); if (PLACES[qs.get('a')]) settings.arena = qs.get('a'); if (!PLACES[settings.arena]) settings.arena = 'city';
 const progress = async (p, note) => { $('loading').querySelector('i').style.width = p + '%'; if (note) $('loadnote').textContent = note; await new Promise((r) => setTimeout(r, 20)); };
 
 async function boot() {
   await Promise.race([document.fonts.load('900 40px "Shoulders"').then(async (f) => { if (f[0]) { const a = new FontFace('Big Shoulders Display', 'url(vendor/fonts/big-shoulders-display-latin-900-normal.woff2)', { weight: '900' }); await a.load(); document.fonts.add(a); } }).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   await progress(8); const view = new View($('stage'), settings.quality), { scene, camera, rig } = view, sound = new Sound();
-  await progress(20, 'Raising the city'); const city = new City(scene);
-  await progress(55, 'Bolting on armour');   await progress(75, 'Rolling in the weather'); const fx = new Effects(scene), air = new Atmosphere(view.renderer, scene, view.q);
+  await progress(20, 'Raising the arena'); const city = new City(scene, settings.arena);
+  await progress(55, 'Bolting on armour'); await progress(75, 'Rolling in the weather'); const fx = new Effects(scene), air = new Atmosphere(view.renderer, scene, view.q);
   const wreck = new Wreckage(scene, fx, city.chunkGeo, settings.quality === 'low' ? 900 : 2200), detail = () => city.crowd.setCount({ low: 160, medium: 300, high: 420 }[settings.quality] || 300); detail();
   const beams = headlamps(); let mech = null, state = 'title', crushed = 0, time = 0, steam = 0, hintT = 0, still = 0;
 
-  const weather = (name) => { const p = air.set(name); city.mood(p, air.env.texture); fx.mood(p); wetness.value = p.wet; view.renderer.toneMappingExposure = p.exposure; for (const b of beams.cones) b.material.uniforms.k.value = 0.05 + p.night * 0.11; };
+  const sky = () => WEATHER[settings.weather] ? settings.weather : PLACES[city.place].weather, weather = (name = sky()) => { const p = air.set(name); city.mood(p, air.env.texture); fx.mood(p); wetness.value = p.wet; view.renderer.toneMappingExposure = p.exposure; for (const b of beams.cones) b.material.uniforms.k.value = 0.05 + p.night * 0.11; };
   const near = (p) => clamp(1.25 - camera.position.distanceTo(p) / 230, 0.15, 1);
   const events = {
     footfall(m, p, w, jump, size) {
@@ -47,11 +48,12 @@ async function boot() {
     click() { sound.start(); sound.setVolume(settings.volume); sound.ui(); },
     deploy() { duel.start($('foe').value, $('skill').value); crushed = 0; rig.yaw = 0; rig.pitch = 0.02; rig.look.copy(mech.pos).setY(47); rig.mode = 0; rig.idle = 9; rig.side = null; rig.cur = 1; hintT = 14; ui.hint(coarse ? '' : duel.solo ? 'Sprint through walls, punch them, or face a building and press U to tear it up. Esc shows every move' : 'J punch, K heavy, L kick, F block, U grab, 1 2 3 powers. Esc shows every move'); if (duel.solo) sound.horn(); go('play'); document.activeElement?.blur(); },
     robot(id) { settings.robot = id; saveSettings(settings); choose(id); },
+    async arena(id) { settings.arena = id; settings.weather = 'auto'; saveSettings(settings); ui.moving(true); await new Promise((r) => setTimeout(r, 60)); duel.travel(id); detail(); weather(); mech.place(0, 0, 0); ui.moving(false); },
     resume() { go('play'); }, quit() { duel.end(); mech.place(0, 0, 0); go('title'); },
-    setting(k) { if (k === 'quality') { view.setQuality(settings.quality); detail(); air.setQuality(view.q); } if (k === 'weather') weather(settings.weather); if (k === 'volume') sound.setVolume(settings.volume); },
+    setting(k) { if (k === 'quality') { view.setQuality(settings.quality); detail(); air.setQuality(view.q); } if (k === 'weather') weather(); if (k === 'volume') sound.setVolume(settings.volume); },
   });
 
-  duel.ui = ui; const choose = (id) => { mech = duel.pilot(FIGHTERS[id]?.kind === 'robot' ? id : 'meridian'); beams.attach(mech); weather(settings.weather); if (state === 'title') mech.place(0, 0, 0); }; choose(settings.robot); ui.pilot(mech.data);
+  duel.ui = ui; const choose = (id) => { mech = duel.pilot(FIGHTERS[id]?.kind === 'robot' ? id : 'meridian'); beams.attach(mech); weather(); if (state === 'title') mech.place(0, 0, 0); }; choose(settings.robot); ui.pilot(mech.data);
   function tick(real) {
     let dt = real; const inp = input.poll(real), hit = (a) => inp.pressed.has(a);
     if (state === 'play' && (hit('pause') || hit('blur'))) go('pause');
@@ -59,24 +61,24 @@ async function boot() {
     if (duel.active) dt = duel.pace(real); time += dt; let cmd = { mx: 0, mz: 0 };
     if (state === 'play') {
       if (hit('view')) ui.toast(rig.cycle() + ' camera'); if (hit('horn')) { sound.horn(); rig.shake(0.18); }
-      if (hit('weather')) { const k = Object.keys(WEATHER); settings.weather = k[(k.indexOf(settings.weather) + 1) % k.length]; saveSettings(settings); weather(settings.weather); ui.toast(WEATHER[settings.weather].label); }
+      if (hit('weather')) { const k = Object.keys(WEATHER); settings.weather = k[(k.indexOf(sky()) + 1) % k.length]; saveSettings(settings); weather(); ui.toast(WEATHER[settings.weather].label); }
       if (hit('lock') && duel.foe) { duel.lock = !duel.lock; ui.toast(duel.lock ? 'Locked on' : 'Lock off'); }
       if (hit('lamps')) mech.lamps = !mech.lamps;
       const lockYaw = duel.foe && duel.lock ? Math.atan2(duel.B.body.pos.x - mech.pos.x, duel.B.body.pos.z - mech.pos.z) : null, yaw = lockYaw !== null ? lockYaw + (rig.mode === 2 ? 0 : (rig.side || -1) * 0.3) : rig.mode === 2 ? Math.atan2(mech.pos.x - camera.position.x, mech.pos.z - camera.position.z) : rig.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
-      cmd = { mx: s * inp.y - c * inp.x, mz: c * inp.y + s * inp.x, run: inp.run, jump: hit('jump'), jumpHeld: inp.hold.jump, dash: hit('dash'), block: inp.hold.block, fwd: inp.y > 0.5, back: inp.y < -0.5, side: Math.abs(inp.x) > 0.6 && Math.abs(inp.y) < 0.4 }; for (const k of ['light', 'heavy', 'kick', 'grab', 'p1', 'p2', 'p3']) cmd[k] = hit(k); cmd.run = cmd.run && Math.hypot(inp.x, inp.y) > 0.3;
+      cmd = { mx: s * inp.y - c * inp.x, mz: c * inp.y + s * inp.x, run: inp.run, jump: hit('jump'), jumpHeld: inp.hold.jump, dash: hit('dash'), block: inp.hold.block, fwd: inp.y > 0.5, back: inp.y < -0.5, side: Math.abs(inp.x) > 0.6 && Math.abs(inp.y) < 0.4 }; for (const k of ['light', 'heavy', 'kick', 'grab', 'finish', 'p1', 'p2', 'p3']) cmd[k] = hit(k); cmd.run = cmd.run && Math.hypot(inp.x, inp.y) > 0.3;
       if (hintT > 0 && (hintT -= real) <= 0) ui.hint('');
     }
     // Physics in small slices so slow devices behave the same as fast ones.
-    const n = Math.max(1, Math.ceil(dt / (1 / 60))), once = { jump: false, dash: false, light: false, heavy: false, kick: false, grab: false, p1: false, p2: false, p3: false };
+    const n = Math.max(1, Math.ceil(dt / (1 / 60))), once = { jump: false, dash: false, light: false, heavy: false, kick: false, grab: false, finish: false, p1: false, p2: false, p3: false };
     if (duel.active) for (let i = 0; i < n; i++) { duel.update(dt / n, real / n, cmd, time); cmd = { ...cmd, ...once }; }
     else { for (let i = 0; i < n; i++) { mech.update(dt / n, cmd); cmd = { ...cmd, ...once }; } mech.pose(dt); mech.glow(time); }
     beams.update(mech.lamps); city.update(dt, duel.active ? duel.bodies : [], mech.pos);
     for (const m of duel.bodies) if (m.jets && m.jet > 0.08) for (const [bone, p] of m.jets) { const w = p.clone().applyMatrix4(m.bones[bone].matrixWorld), d = new THREE.Vector3(0, -1, -0.32).transformDirection(m.bones[bone].matrixWorld); fx.jet(w, d, m.jet, dt); }
     if ((steam -= dt) <= 0) { steam = 0.16; const s = Math.random() < 0.5 ? 1 : -1; fx.steam(new THREE.Vector3(s * 5.9, 18 * mech.k, -8).applyMatrix4(mech.bones.chest.matrixWorld)); }
     fx.update(dt, mech.jet);
-    if (state === 'title') rig.orbit(dt, mech.pos, time); else { rig.carry += ((duel.A?.prop ? 1 : 0) - rig.carry) * Math.min(1, real * 3); rig.follow(real, mech, inp, city, settings, duel.lock ? duel.foe : null); if (duel.active && duel.intro > 0) { duel.introCamera(camera); rig.applyShake(0); } }
+    if (state === 'title') rig.orbit(dt, mech.pos, time); else { rig.carry += ((duel.A?.prop ? 1 : 0) - rig.carry) * Math.min(1, real * 3); rig.follow(real, mech, inp, city, settings, duel.lock ? duel.foe : null); if (duel.active && duel.intro > 0) { duel.introCamera(camera); rig.applyShake(0); } else if (duel.active && duel.finale.camera(camera, real)) rig.applyShake(0); }
     city.reveal(state === 'title' || rig.mode === 2 ? null : mech, state === 'title' ? null : duel.foe && !duel.B.hidden ? duel.foe : null);
-    rig.shakeScale = settings.shake; air.update(dt, camera, mech.pos, (k) => { if (state !== 'pause') sound.thunder(k); }); sound.levels({ rain: air.p.rain, jet: mech.jet, speed: mech.speed }); if (state === 'play') ui.hud(real, mech, crushed, city.ruins.fallen);
+    rig.shakeScale = settings.shake; air.update(dt, camera, mech.pos, (k) => { if (state !== 'pause') sound.thunder(k); }); sound.levels({ rain: air.p.snow ? 0 : air.p.rain, jet: mech.jet, speed: mech.speed }); if (state === 'play') ui.hud(real, mech, crushed, city.ruins.fallen);
   }
   await progress(90, 'Warming the reactor'); go('title'); tick(0.016); view.renderer.compile(scene, camera); view.render(0); await progress(100); $('loading').classList.add('out'); setTimeout(() => $('loading').hidden = true, 900);
 

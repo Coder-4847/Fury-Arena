@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math.js';
 const rnd = (a, b) => a + (b - a) * Math.random(), O = new THREE.Object3D(), C = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-const TINT = [['#6b6e6d', '#85847f', '#434a4d'], ['#8b877d', '#a19c90', '#6d6a63'], ['#70402f', '#8a5a43', '#8d877c'], ['#77776f', '#8e8b82', '#5d5d59']];
+const TINT = [['#6b6e6d', '#85847f', '#434a4d'], ['#8b877d', '#a19c90', '#6d6a63'], ['#70402f', '#8a5a43', '#8d877c'], ['#77776f', '#8e8b82', '#5d5d59'], ['#b9ab92', '#8a5a43', '#d8d2c4'], ['#7a2a1e', '#6b4a32', '#8f8574'], ['#6a6e74', '#83878c', '#d5dde2'], ['#a9adb0', '#c9ccca', '#7c8286']];
 
 export class Wreckage {
   constructor(scene, fx, chunk, max = 1500) {

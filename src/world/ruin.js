@@ -5,7 +5,7 @@ import { CELL, TIER } from './layout.js';
 
 /** Neighbour offsets [i, y, k] with the bit that marks that side as torn open. */
 export const SIDES = [[-1, 0, 0, 1], [1, 0, 0, 2], [0, 0, -1, 4], [0, 0, 1, 8], [0, 1, 0, 16], [0, -1, 0, 32]];
-const TOUGH = [0.85, 1.3, 1, 1.1], FALL = 30, REACH = 2, MAX_PIECES = 12;
+const TOUGH = [0.85, 1.3, 1, 1.1, 0.55, 0.6, 1.7, 0.9], FALL = 30, REACH = 2, MAX_PIECES = 12;
 
 export const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 export const qaxis = (x, y, z, a) => { const s = Math.sin(a / 2), l = Math.hypot(x, y, z) || 1; return [x / l * s, y / l * s, z / l * s, Math.cos(a / 2)]; };
@@ -117,10 +117,10 @@ export class Ruins {
   /** What a giant could rip loose in front of it: a whole small building, or a bite out of a bigger one. */
   graspable(p, yaw, radius = 13) {
     let best = null, near = radius + 13; const fx = Math.sin(yaw), fz = Math.cos(yaw); if (p.y > 6) return null;
-    for (const b of this.solids.near(p.x, p.z, near)) { if (b.standing < 5 || b.doom) continue; for (let k = 0; k < b.nz; k++) for (let i = 0; i < b.nx; i++) { if (!(b.cols[k * b.nx + i] & 14)) continue; const q = this.at(b, k * b.nx + i), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(Math.max(0, Math.abs(dx) - 5), Math.max(0, Math.abs(dz) - 5)); if (d < near && dx * fx + dz * fz > 0.6 * Math.hypot(dx, dz)) { near = d; best = { b, i, k, dx, dz }; } } } if (!best) return null;
-    const { b } = best, ids = []; if (b.standing <= 48 && b.ny <= 4) { for (let c = 0; c < b.own.length; c++) if (b.own[c] === 1) ids.push(c); }
+    for (const b of this.solids.near(p.x, p.z, near)) { const light = b.style === 4 || b.style === 5 || b.nx * b.nz === 1; if (b.standing < (light ? 2 : 5) || b.doom) continue; for (let k = 0; k < b.nz; k++) for (let i = 0; i < b.nx; i++) { if (!(b.cols[k * b.nx + i] & (light ? 15 : 14))) continue; const q = this.at(b, k * b.nx + i), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(Math.max(0, Math.abs(dx) - 5), Math.max(0, Math.abs(dz) - 5)); if (d < near && dx * fx + dz * fz > 0.6 * Math.hypot(dx, dz)) { near = d; best = { b, i, k, dx, dz }; } } } if (!best) return null;
+    const { b } = best, ids = []; if (b.standing <= 48 && b.ny <= 4 || b.nx * b.nz === 1) { for (let c = 0; c < b.own.length; c++) if (b.own[c] === 1) ids.push(c); }
     else { const si = Math.abs(best.dx) > Math.abs(best.dz) ? Math.sign(best.dx) : best.i > 0 ? -1 : 1, sk = Math.abs(best.dz) >= Math.abs(best.dx) ? Math.sign(best.dz) : best.k > 0 ? -1 : 1, y0 = clamp(b.ny - 4, 0, 2); for (let y = y0; y < y0 + 4; y++) for (const i of [best.i, best.i + si]) for (const k of [best.k, best.k + sk]) if (i >= 0 && k >= 0 && i < b.nx && k < b.nz && y < b.ny) { const c = this.id(b, i, y, k); if (b.own[c] === 1) ids.push(c); } }
-    return ids.length >= 5 ? { b, ids } : null;
+    return ids.length >= (b.style > 3 || b.nx * b.nz === 1 ? 2 : 5) ? { b, ids } : null;
   }
   rip(p, yaw, radius) { const g = this.graspable(p, yaw, radius); return g ? this.piece(g.b, g.ids, { held: true }) : null; }
   letGo(P, v = null, by = null) { if (P.dead) return; P.held = false; P.t = 0; P.from = v ? null : by; P.v = v || { x: 0, y: 0, z: 0 }; P.w = v ? { x: v.z * 0.02, y: 0, z: -v.x * 0.02 } : { x: 0.2, y: 0, z: 0.1 }; if (v) P.thrown = by; }

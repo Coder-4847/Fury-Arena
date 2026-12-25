@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ironwake</title>
-<meta name="claude:search" content="A 3D giant robot game set in a rain-soaked harbour city. The player walks, runs, dashes and jet-jumps a 78 metre machine through streets of buildings, traffic and neon signs. Ten robots to drive, twelve kaiju to fight, each with its own powers; limbs tear off and buildings come down. Dark, cinematic look; keyboard, gamepad or touch.">
+<meta name="claude:search" content="A 3D giant robot game with four destructible arenas: harbour city, suburbs, snowy mountains and farmland. The player walks, runs, dashes and jet-jumps a 78 metre machine through buildings, traffic and fleeing crowds. Ten robots to drive, twelve kaiju to fight, each with its own powers; limbs tear off, buildings come down and fights end in finishers. Dark, cinematic look; keyboard, gamepad or touch.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#11181d">
 <link rel="icon" href="favicon.svg">
@@ -22,7 +22,7 @@
     <dl id="mstats"></dl>
     <p id="mmeta"></p><p id="mpowers"></p>
   </article>
-  <div class="pick"><label>Your robot<select id="robot"></select></label><label>Opponent<select id="foe"></select></label><label>Difficulty<select id="skill"></select></label></div>
+  <div class="pick"><label>Your robot<select id="robot"></select></label><label>Opponent<select id="foe"></select></label><label>Arena<select id="arena"></select></label><label>Difficulty<select id="skill"></select></label></div>
   <nav><button id="deploy" class="go">Deploy</button><button id="openroster">Roster</button><button id="opensettings">Settings</button></nav>
 </main>
 
@@ -38,10 +38,10 @@
   <p id="hint"></p>
 </div>
 
-<div id="touch" hidden><div data-stick><i></i></div><div class="acts"><button data-act="p1">Tether</button><button data-act="p2">Beam</button><button data-act="p3">Orbit</button><button data-act="grab">Grab</button><button data-act="block">Block</button><button data-act="dash">Dash</button><button data-act="jump">Jets</button><button data-act="kick">Kick</button><button data-act="light">Punch</button><button data-act="heavy">Heavy</button></div><button class="tpause" data-act="pause">Pause</button></div>
+<div id="touch" hidden><button id="tfinish" data-act="finish" hidden>Finish it</button><div data-stick><i></i></div><div class="acts"><button data-act="p1">Tether</button><button data-act="p2">Beam</button><button data-act="p3">Orbit</button><button data-act="grab">Grab</button><button data-act="block">Block</button><button data-act="dash">Dash</button><button data-act="jump">Jets</button><button data-act="kick">Kick</button><button data-act="light">Punch</button><button data-act="heavy">Heavy</button></div><button class="tpause" data-act="pause">Pause</button></div>
 
 <dialog id="pause"><h2>Paused</h2><div class="row"><button id="resume" class="go">Resume</button><button id="psettings">Settings</button><button id="quit">Title screen</button></div>
-  <dl class="keys"><div><dt>W A S D</dt><dd>Move, circle when locked on</dd></div><div><dt>Shift / Space / Q</dt><dd>Run / jets / dash</dd></div><div><dt>J or left click</dt><dd>Punch. Repeat for jab, cross, hook, uppercut</dd></div><div><dt>K or right click</dt><dd>Overhead slam. After a punch: body blow</dd></div><div><dt>S + K</dt><dd>Uppercut</dd></div><div><dt>A or D + J</dt><dd>Backhand</dd></div><div><dt>Run + J / run + L</dt><dd>Shoulder charge / flying knee</dd></div><div><dt>L</dt><dd>Kick. Heavy frames: headbutt, ground pound</dd></div><div><dt>S + L</dt><dd>Low sweep</dd></div><div><dt>F</dt><dd>Block. Tap just before a hit to parry</dd></div><div><dt>U</dt><dd>Grab and throw, beats blocking</dd></div><div><dt>U at a building</dt><dd>Tear it up. J smashes, U throws</dd></div><div><dt>Shift at a wall</dt><dd>Crash straight through</dd></div><div><dt>1 / 2 / 3</dt><dd id="pkeys"></dd></div><div><dt>E / V</dt><dd>Lock on / camera</dd></div><div><dt>T / N / H</dt><dd>Weather / lamps / horn</dd></div></dl></dialog>
+  <dl class="keys"><div><dt>W A S D</dt><dd>Move, circle when locked on</dd></div><div><dt>Shift / Space / Q</dt><dd>Run / jets / dash</dd></div><div><dt>J or left click</dt><dd>Punch. Repeat for jab, cross, hook, uppercut</dd></div><div><dt>K or right click</dt><dd>Overhead slam. After a punch: body blow</dd></div><div><dt>S + K</dt><dd>Uppercut</dd></div><div><dt>A or D + J</dt><dd>Backhand</dd></div><div><dt>Run + J / run + L</dt><dd>Shoulder charge / flying knee</dd></div><div><dt>L</dt><dd>Kick. Heavy frames: headbutt, ground pound</dd></div><div><dt>S + L</dt><dd>Low sweep</dd></div><div><dt>F</dt><dd>Block. Tap just before a hit to parry</dd></div><div><dt>U</dt><dd>Grab and throw, beats blocking</dd></div><div><dt>U at a building</dt><dd>Tear it up. J smashes, U throws</dd></div><div><dt>X when it reels</dt><dd>Finish it. S + X and A + X pick other endings</dd></div><div><dt>Shift at a wall</dt><dd>Crash straight through</dd></div><div><dt>1 / 2 / 3</dt><dd id="pkeys"></dd></div><div><dt>E / V</dt><dd>Lock on / camera</dd></div><div><dt>T / N / H</dt><dd>Weather / lamps / horn</dd></div></dl></dialog>
 
 <dialog id="result"><h2 id="rtitle"></h2><dl id="rstats" class="keys"></dl><div class="row"><button id="rematch" class="go">Rematch</button><button id="leave">Title screen</button></div></dialog>
 

@@ -28,9 +28,9 @@ export class Breakage {
   /** Brings one cell's appearance up to date. */
   look(b, c) {
     const own = b.own[c], L = b.parts[c] ||= { list: [], frills: {} }; if (!own) { if (L.hidden) return; L.hidden = true; for (const it of L.list) put(it, ZERO); if (L.slot) { L.slot.pool.give(L.slot); L.slot = null; } for (const k in L.frills) L.frills[k].pool.give(L.frills[k]); L.frills = {}; return; }
-    const mask = this.ruins.torn(b, c), p = this.ruins.at(b, c); if (!L.face && mask && !L.slot) { const pool = this.inner[b.style === 0 || b.style === 3 ? 0 : 1]; L.slot = pool.take(new THREE.Matrix4().makeTranslation(p.x, p.y * TIER, p.z)); if (L.slot) L.slot.mesh.geometry.attributes.aInfo.setXYZW(L.slot.i, b.style, b.seed, p.y, b.tone), L.slot.mesh.geometry.attributes.aInfo.needsUpdate = true; }
+    const mask = this.ruins.torn(b, c), p = this.ruins.at(b, c); if (!L.face && mask && !L.slot) { const pool = this.inner[b.style === 6 ? 2 : b.style === 0 || b.style === 3 ? 0 : 1]; L.slot = pool.take(new THREE.Matrix4().makeTranslation(p.x, p.y * TIER, p.z)); if (L.slot) L.slot.mesh.geometry.attributes.aInfo.setXYZW(L.slot.i, ...this.city.info(b, p)), L.slot.mesh.geometry.attributes.aInfo.needsUpdate = true; }
     const f = L.face || L.slot; if (f) { const a = f.mesh.geometry.attributes.aRuin; a.setXY(f.i, mask + (b.dark ? 64 : 0), clamp(1 - b.hp[c], own > 1 ? 0.35 : 0, 1)); a.needsUpdate = true; f.mesh.boundingSphere && (f.mesh.boundingSphere.radius = Math.max(f.mesh.boundingSphere.radius, 420)); }
-    for (const s of SIDES) { const bit = s[3]; if (bit > 8) continue; const want = mask & bit; if (want && !L.frills[bit]) { const it = this.frill.take(M.makeRotationY(TURN[bit]).setPosition(p.x, p.y * TIER, p.z).clone()); if (it) { L.frills[bit] = it; } } }
+    if (b.style < 4) for (const s of SIDES) { const bit = s[3]; if (bit > 8) continue; const want = mask & bit; if (want && !L.frills[bit]) { const it = this.frill.take(M.makeRotationY(TURN[bit]).setPosition(p.x, p.y * TIER, p.z).clone()); if (it) { L.frills[bit] = it; } } }
   }
   carry(P) { R.compose(new THREE.Vector3(P.p.x, P.p.y, P.p.z), Q.set(...P.q), new THREE.Vector3(1, 1, 1)).multiply(T.makeTranslation(-P.com.x, -P.com.y, -P.com.z)); for (const c of P.cells) { const L = P.b.parts[c]; if (!L) continue; for (const it of L.list) put(it, M.multiplyMatrices(R, it.base)); if (L.slot) put(L.slot, M.multiplyMatrices(R, L.slot.base)); for (const k in L.frills) put(L.frills[k], M.multiplyMatrices(R, L.frills[k].base)); } }
 
@@ -41,7 +41,7 @@ export class Breakage {
     if (this.gone.length && w) {
       // However much breaks at once, the frame only pays for so much of it.
       const n = this.gone.length, each = clamp(Math.round(130 / n), 2, 9), every = Math.ceil(n / 26); let x = 0, y = 0, z = 0;
-      this.gone.forEach(([b, p, v], i) => { w.cell(p, v, b.style, each); x += p.x / n; y += p.y / n; z += p.z / n; if (i % every) return; w.dust(p, 19, { x: v.x * 0.5 + (Math.random() - 0.5) * 12, y: 4 + Math.random() * 9, z: v.z * 0.5 + (Math.random() - 0.5) * 12 }); if (p.y < 14 && i % (every * 3) === 0) w.surge(p, 0.55); w.glass(p, v, b.style === 0 ? 9 : 4); if (Math.random() < 0.035) w.fire({ x: p.x, y: Math.min(p.y, 6), z: p.z }); });
+      this.gone.forEach(([b, p, v], i) => { w.cell(p, v, b.style, each); x += p.x / n; y += p.y / n; z += p.z / n; if (i % every) return; w.dust(p, 19, { x: v.x * 0.5 + (Math.random() - 0.5) * 12, y: 4 + Math.random() * 9, z: v.z * 0.5 + (Math.random() - 0.5) * 12 }); if (p.y < 14 && i % (every * 3) === 0) w.surge(p, 0.55); w.glass(p, v, b.style === 0 ? 9 : b.style > 5 ? 0 : 4); if (b.style < 6 && Math.random() < 0.035) w.fire({ x: p.x, y: Math.min(p.y, 6), z: p.z }); });
       if ((this.soundT -= dt) <= 0) { this.soundT = 0.11; this.on.rumble?.({ x, y, z }, clamp(n / 14, 0.15, 1)); } this.gone.length = 0;
     } w?.update(dt);
   }

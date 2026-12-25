@@ -64,3 +64,17 @@ label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:14px;m
 @media(max-height:560px){#title article #mpowers{display:none}.touching .limbs{display:none}}@media(max-width:640px){.limbs{display:none}}
 #title #mstats{margin:7px 0}#title #mstats div{line-height:1.25}#title .pick{gap:6px}
 @media(max-height:820px){#title h1{font-size:clamp(54px,11vh,90px)}#title header p{display:none}}
+
+/* Match setup */
+#title .pick{grid-template-columns:1fr 1fr;gap:8px 10px}#title .pick label{grid-template-columns:1fr;gap:3px;font-size:15px}#title article{transition:opacity .2s}#title article.wait{opacity:.35}#deploy:disabled{opacity:.6}
+@media(max-height:660px){#title #mmeta{display:none}}
+
+/* Finishers */
+#prompt.fin{bottom:27%;display:flex;gap:18px;background:var(--rust,#b0532a);color:#fff6e6;font-size:21px;animation:urge .5s infinite alternate}@keyframes urge{to{filter:brightness(1.28)}}
+#hud::before,#hud::after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000;transform:scaleY(0);transition:transform .3s;z-index:0;pointer-events:none}#hud::before{top:0;transform-origin:50% 0}#hud::after{bottom:0;transform-origin:50% 100%}
+.cine #hud::before,.cine #hud::after{transform:none}.cine #hud>*:not(#toast):not(#veil),.cine #touch{opacity:0!important;pointer-events:none}.cine #toast{top:auto;bottom:13%}
+#tfinish{position:absolute;left:50%;top:38%;transform:translateX(-50%);font:900 34px Shoulders,sans-serif;padding:12px 26px;background:#b0532a;color:#fff6e6;pointer-events:auto}#tfinish[hidden]{display:none}
+@media(max-width:760px){#prompt.fin{flex-direction:column;gap:6px;font-size:17px}}
+@media(max-height:560px){#title .pick{grid-template-columns:repeat(4,minmax(0,1fr));width:min(92vw,760px);max-width:none!important;gap:6px}#title .pick label{font-size:13px}#title .pick select{min-height:38px;padding-left:8px}}
+@media(max-height:560px) and (max-width:700px){#title .pick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:560px){#title h1{font-size:42px!important}#title{padding-top:14px;padding-bottom:12px}#title nav button{min-height:44px;padding-top:6px;padding-bottom:6px}}
