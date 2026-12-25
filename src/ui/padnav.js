@@ -1,9 +1,10 @@
 // Lets a gamepad drive every menu: d-pad or stick moves, A presses, B goes back, left and right change a value.
+import { pads, down } from '../core/pad.js';
 const SEEN = 'button,select,input';
 export class PadNav {
   constructor(back) { this.back = back; this.was = new Set(); this.wait = 0; }
   update(dt) {
-    const p = [...(navigator.getGamepads?.() || [])].find((g) => g?.connected && g.mapping === 'standard'); if (!p) return; const on = (i) => !!p.buttons[i]?.pressed, now = new Set(), x = p.axes[0], y = p.axes[1];
+    const p = pads()[0]; if (!p || this.busy) return; const on = (i) => down(p.buttons[i]), now = new Set(), x = p.axes[0], y = p.axes[1];
     if (on(12) || y < -0.6) now.add('up'); if (on(13) || y > 0.6) now.add('down'); if (on(14) || x < -0.6) now.add('left'); if (on(15) || x > 0.6) now.add('right'); if (on(0)) now.add('ok'); if (on(1)) now.add('back');
     this.wait -= dt; for (const k of now) if (!this.was.has(k)) { this.wait = 0.38; this.press(k); } else if (this.wait <= 0 && k !== 'ok' && k !== 'back') { this.wait = 0.13; this.press(k); } this.was = now;
   }

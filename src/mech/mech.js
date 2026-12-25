@@ -41,7 +41,8 @@ export class Giant {
     if (this.held) return true; const k = Math.exp(-(this.grounded ? 3.6 : 0.6) * dt); this.push.multiplyScalar(k); this.wall = 0;
     // ram: 0 stops at walls, 1 breaks through at a sprint, 2 is a committed charge, 3 is being thrown.
     const sp = Math.hypot(this.vel.x + this.push.x, this.vel.z + this.push.z); if (this.under) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.world.fence?.(this.pos, this.vel); return false; }
-    if (this.ram && sp > (this.ram > 1 ? 12 : 25) && this.world.plough) { const n = this.world.plough(this, v2.set((this.vel.x + this.push.x) / sp, 0, (this.vel.z + this.push.z) / sp), sp); if (n) { this.smashed += n; const q = Math.max(0.45, 1 - n * (this.ram > 1 ? 0.011 : 0.014)); this.vel.multiplyScalar(q); this.push.multiplyScalar(q); } }
+    // Sprinting into a wall counts even from a standing start: what matters is which way it is trying to go.
+    const lean = this.ram === 1 && this.aim && this.dashT <= 0, fast = lean ? Math.max(sp, 32) : sp; if (this.ram && fast > (this.ram > 1 ? 12 : 25) && this.world.plough) { const n = this.world.plough(this, lean ? v2.set(this.aim.x, 0, this.aim.z) : v2.set((this.vel.x + this.push.x) / sp, 0, (this.vel.z + this.push.z) / sp), fast); if (n) { this.smashed += n; const q = Math.max(0.45, 1 - n * (this.ram > 1 ? 0.011 : 0.014)); this.vel.multiplyScalar(q); this.push.multiplyScalar(q); } }
     this.pos.x += (this.vel.x + this.push.x) * dt; this.pos.z += (this.vel.z + this.push.z) * dt; const v = v1.copy(this.vel).add(this.push), hit = this.world.collide(this.pos, this.radius, v); if (hit > 0) { this.wall = hit; this.vel.x += v.x - this.vel.x - this.push.x; this.vel.z += v.z - this.vel.z - this.push.z; this.push.multiplyScalar(0.3); } return false;
   }
   gravity(dt) {
@@ -78,19 +79,19 @@ export class Mech extends Giant {
   /** cmd: mx,mz = desired world direction (length 0..1), run, jump, jumpHeld, dash. */
   update(dt, cmd) {
     this.time += dt; if (cmd.locked) { cmd = { ...cmd, mx: 0, mz: 0, jump: false, dash: false }; this.jumpWind = 0; }
-    const t = this.t, want = Math.min(1, Math.hypot(cmd.mx, cmd.mz)), top = cmd.run ? t.run : t.walk, air = this.grounded ? 1 : 0.35;
+    const t = this.t, want = Math.min(1, Math.hypot(cmd.mx, cmd.mz)), top = cmd.run ? t.run : t.walk, air = this.grounded ? 1 : 0.35; this.aim = want > 0.3 ? { x: cmd.mx / want, z: cmd.mz / want } : null;
     this.dashCool = Math.max(0, this.dashCool - dt); this.fuelLock = Math.max(0, this.fuelLock - dt);
-    const facing = cmd.face !== undefined && !(cmd.run && !cmd.root), heading = facing ? cmd.face : want > 0.05 ? Math.atan2(cmd.mx, cmd.mz) : this.yaw, err = wrapAngle(heading - this.yaw), rate = cmd.locked ? cmd.faceRate || 0 : t.turn * (facing ? 1.5 : 1);
+    const facing = cmd.face !== undefined && !(cmd.run && !cmd.root), heading = facing ? cmd.face : want > 0.05 ? Math.atan2(cmd.mx, cmd.mz) : this.yaw, err = wrapAngle(heading - this.yaw), rate = cmd.locked ? cmd.faceRate || 0 : t.turn * (facing ? 1.5 : Math.abs(err) > 1 ? 1.9 : 1.2);
     // Turning is an acceleration, not a snap: a body this heavy leads with the shoulders and drags its hips round.
     const rateWant = want > 0.05 || facing ? clamp(err * 4, -rate, rate) * (this.speed > t.walk * 1.2 ? 0.72 : 1) : 0;
     this.yawRate = damp(this.yawRate, rateWant * (this.grounded ? 1 : 0.5), 5.5, dt); this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
-    // Drive along the way it faces; slow down while turning hard.
-    const push = want * top * clamp(Math.cos(err) * 1.25, 0.12, 1), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    // Goes where it is told straight away, slower until the body has come round to match.
+    const push = want * top * clamp(0.62 + 0.42 * Math.cos(err), 0.36, 1), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     if (cmd.root) { this.vel.x = cmd.root.x; this.vel.z = cmd.root.z; this.dashT = 0; } else if (this.dashT > 0) {
       this.dashT -= dt; const k = 98 * smooth(this.dashT / 0.42 + 0.35);
       this.vel.x = damp(this.vel.x, this.dashDir.x * k, 9, dt); this.vel.z = damp(this.vel.z, this.dashDir.z * k, 9, dt);
     } else {
-      const strafe = facing && want > 0.05, tx = strafe ? cmd.mx * top * 0.92 : fx * push, tz = strafe ? cmd.mz * top * 0.92 : fz * push, dx = tx - this.vel.x, dz = tz - this.vel.z, d = Math.hypot(dx, dz), a = (want > 0.05 ? t.accel : t.accel * 1.5) * air * (cmd.run ? 1.25 : 1) * dt;
+      const strafe = facing && want > 0.05, n = want || 1, tx = strafe ? cmd.mx * top * 0.92 : cmd.mx / n * push, tz = strafe ? cmd.mz * top * 0.92 : cmd.mz / n * push, dx = tx - this.vel.x, dz = tz - this.vel.z, d = Math.hypot(dx, dz), a = (want > 0.05 ? t.accel : t.accel * 1.5) * air * (cmd.run ? 1.25 : 1) * dt;
       const k = d > a && d > 0 ? a / d : 1; this.vel.x += dx * k; this.vel.z += dz * k;
     }
     if (cmd.dash && this.dashCool <= 0 && this.fuel > 0.3) {

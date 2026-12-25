@@ -81,6 +81,7 @@ export class Duel {
       },
       pry: () => sound.creak(), ripped: (c, P) => { sound.tear(); sound.collapse(0.5); rig.shake(0.75); c.lift = { p: { ...P.p }, yaw: c.body.yaw }; for (let i = 0; i < 9; i++) this.wreck.dust({ x: P.p.x + (Math.random() - 0.5) * 28, y: 4 + Math.random() * 12, z: P.p.z + (Math.random() - 0.5) * 28 }, 14, { x: 0, y: -6, z: 0 }); this.wreck.cell({ x: P.p.x, y: 9, z: P.p.z }, { x: 0, y: 4, z: 0 }, P.b.style, 14); }, hurled: () => { sound.swing(1); rig.shake(0.35); }, dropped: () => sound.creak(),
       ...this.show.rules(), ...this.finale.rules(),
+      taunt: (c) => { if (c.kaiju) { sound.roar(0.9 + Math.random() * 0.3, 1.5); rig.shake(0.35); } else { const p = c.body.tip('R', V()); fx.sparks(p.x, p.y, p.z, 40, [0, 0.6, 0], 34); sound.block(); rig.shake(0.2); } },
       swing: (c, s) => sound.swing(clamp((s.dmg || 30) / 80)),
       hit: (c, f, s, dmg, counter) => {
         const k = clamp(s.dmg / 58, 0.45, 1.6), p = this.mid(c, s, V()), d = dir(c).clone(); p.floor = f.body.pos.y; fx.impact(p, d, k); sound.hit(k, f.kaiju); rig.shake(0.3 + 0.32 * k); rig.punch = 3.5 * k; this.hold(0.045 + 0.075 * k);
@@ -126,14 +127,16 @@ export class Duel {
   }
   drive(c, m, dt) {
     const b = c.body, f = this.fight, dead = c.state === 'ko', aiming = c !== this.A || this.lock, held = c.state === 'held', ref = f.bearing(c); let mx = m.mx || 0, mz = m.mz || 0; if (c.blocking) { mx *= 0.45; mz *= 0.45; } if (c.prop) { mx *= 0.72; mz *= 0.72; }
-    b.ram = c.state === 'thrown' ? 3 : c.state === 'strike' && RAMS.has(c.cur?.id) || c.state === 'power' && c.stage === 'go' ? 2 : (c === this.A ? m.run || b.dashT > 0 : m.barge) && !c.busy && !c.prop ? 1 : 0; b.under = c.hidden; if (c.state === 'idle' || c.state === 'strike' && c.t < 0.05) b.smashed = 0;
+    // Leaning on a wall for a moment is asking to go through it.
+    const mine = c === this.A || this.duo; c.lean = mine && b.wall > 0 && !c.busy && !c.prop && Math.hypot(mx, mz) > 0.5 ? (c.lean || 0) + dt : Math.max(0, (c.lean || 0) - dt * 0.7);
+    b.ram = c.state === 'thrown' ? 3 : c.state === 'strike' && RAMS.has(c.cur?.id) || c.state === 'power' && c.stage === 'go' ? 2 : (c === this.A ? m.run || b.dashT > 0 || c.lean > 0.4 : m.barge || c.lean > 0.4) && !c.busy && !c.prop ? 1 : 0; b.under = c.hidden; if (c.state === 'idle' || c.state === 'strike' && c.t < 0.05) b.smashed = 0;
     c.base ||= b.t; { const k = c.pace; b.t = k === 1 ? c.base : { ...c.base, walk: Math.max(0.1, c.base.walk * k), run: Math.max(0.2, c.base.run * k), jump: k > 0 ? c.base.jump : 0.1 }; if (k === 0) mx = mz = 0; }
     b.act = b.motion.sample(dt); b.guarding = c.blocking; b.reel = c.state === 'stun' || c.state === 'pulled' ? Math.max(0.35 * (1 - c.t / Math.max(0.3, c.dur || 1)), c.reel) : c.reel; b.reelDir = Math.cos(wrapAngle((c.reelYaw ?? b.yaw + Math.PI) - b.yaw)) > 0 ? 1 : -1; b.reelTurn = c.reelSide || 0; b.fallDir = c.fallDir || -1;
     const want = c.state === 'thrown' ? smooth(c.t / 0.42) : c.state === 'down' ? 1 : c.state === 'rise' ? 1 - smooth((c.t - 0.12) / 0.78) : dead ? 1 : 0; b.fall = c.state === 'thrown' ? Math.max(b.fall, want) : dead || c.state === 'down' ? Math.min(1, b.fall + dt * (dead ? 0.95 : 5)) : want; b.rising = c.state === 'rise' ? clamp(c.t / 0.9) : 0;
     if (dead) { b.limp = damp(b.limp, 1, 1.5, dt); if (b.fall >= 1 && !b.crashed) { b.crashed = true; f.on.slam(c); } } else b.crashed = false;
     if (c.kaiju) { const s = c.stage; b.sink = !b.skin || !b.rig.fore ? 0 : c.state !== 'power' || c.power !== 'burrow' ? Math.max(0, (b.sink || 0) - dt * 5) : s === 'wind' ? smooth((c.t - 0.38) / 0.32) : s === 'up' ? Math.max(0, 1 - c.t * 6.5) : 1; const h = f.dist(c); b.lookYaw = dead ? 0 : wrapAngle(ref - b.yaw); b.lookPitch = dead ? 0 : clamp((c.foe.body.pos.y - b.pos.y) * -0.008 - 0.08 + (h < 60 ? 0.05 : 0), -0.5, 0.3); }
     b.charge = c.state === 'power' && c.stage === 'wind' && (c.kaiju || POWERS[c.power].pose === 'chest' || POWERS[c.power].type === 'beam') ? clamp(c.t / 0.7) : c.beamLen > 0 ? 1.6 : c.kaiju && c.stage === 'fire' ? 1 : 0; b.gravity01 = c.state === 'power' && c.data.plan === 'robot' ? clamp(c.t / 0.35) : damp(b.gravity01 || 0, 0, 5, dt);
-    const locked = c.busy; b.update(dt, { mx, mz, run: m.run && !locked && !c.blocking && !c.prop, jump: m.jump && !c.blocking, jumpHeld: m.jumpHeld, dash: m.dash && !locked && c.pace > 0, locked, root: locked ? c.root : null, faceRate: c.faceRate, face: this.solo ? locked ? b.yaw : undefined : locked || (aiming && !m.free) ? ref : undefined }); b.pose(dt); if (c.prop) this.lift(c, dt); b.glow(this.fight.time);
+    const locked = c.busy; b.update(dt, { mx, mz, run: m.run && !locked && !c.blocking && !c.prop, jump: m.jump && !c.blocking, jumpHeld: m.jumpHeld, dash: (m.dash || c.dashBuf > 0) && !locked && c.pace > 0, locked, root: locked ? c.root : null, faceRate: c.faceRate, face: this.solo ? locked ? b.yaw : undefined : locked || (aiming && !m.free) ? ref : undefined }); b.pose(dt); if (b.dashT > 0.3) c.dashBuf = 0; if (c.prop) this.lift(c, dt); b.glow(this.fight.time);
   }
   /** Keeps a torn-up building in the hands holding it. */
   lift(c) {

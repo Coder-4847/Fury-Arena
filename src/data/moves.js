@@ -22,11 +22,20 @@ export const STRIKES = {
   'low sweep': st('KR', [0.32, 0.18, 0.12, 0.46], 34, { W: [-23, 9, -4], M: [-23, 7, 24], F: [22, 0, 2], aim: 'shin', reach: 30, ideal: 17, lunge: 6, poise: 55, launch: 5, low: true, arc: 1.2, body: [{ twist: -0.5, drop: 10, lean: 0.2 }, { twist: 0.7, drop: 13, lean: 0.24 }] }),
   'axe kick': st('KR', [0.52, 0.16, 0.16, 0.6], 74, { W: [-7, 80, 25], F: [0, -26, 0], reach: 31, ideal: 20, lunge: 8, poise: 48, launch: 6, shock: 0.8, body: [{ lean: -0.36 }, { lean: 0.22, drop: 5 }] }),
   'flying knee': st('KR', [0.17, 0.18, 0.16, 0.42], 56, { W: [-6, 22, -6], F: [0, 10, 5], tip: 'knee', aim: 'chest', reach: 20, ideal: 2, lunge: 40, hop: 21, air: true, poise: 36, launch: 13, push: 30, body: [{ lean: 0.24, drop: 4 }, { lean: -0.12, twist: 0.3 }] }),
+  'knee strike': st('KR', [0.24, 0.12, 0.1, 0.34], 42, { W: [-8, 20, -4], F: [0, 6, 4], tip: 'knee', aim: 'gut', reach: 20, ideal: 4, lunge: 16, poise: 24, push: 16, body: [{ lean: 0.1, drop: 2 }, { lean: -0.16, twist: 0.35 }] }),
+  // ---- any robot with two arms
+  'double punch': st('R', [0.36, 0.13, 0.12, 0.42], 56, { W: [-13, 50, -8], F: [0, 0, 6], both: true, span: 9, aim: 'chest', poise: 34, push: 44, lunge: 18, body: [{ lean: -0.16, drop: 4 }, { lean: 0.36, drop: 3 }] }),
+  'fist bump': st('R', [0.45, 0.12, 0.35, 0.3], 0, { taunt: true, W: [-24, 54, 14], T: [-5, 52, 21], F: [0, 0, 0], both: true, span: 5, lunge: 0, body: [{ lean: -0.12, drop: 2 }, { lean: 0.08, drop: 4 }] }),
   // ---- heavy frames: no kicks, so the weight comes down instead
   'double hammer': st('R', [0.56, 0.18, 0.22, 0.6], 86, { W: [-8, 92, -12], M: [-8, 98, 18], F: [2, -20, 0], both: true, span: 12, poise: 56, launch: 10, push: 22, armor: true, shock: 1.1, body: [{ lean: -0.36, drop: 1 }, { lean: 0.58, drop: 10 }] }),
   'ground pound': st('R', [0.6, 0.16, 0.24, 0.6], 64, { W: [-10, 88, 6], T: [-9, 5, 26], F: [0, 0, 0], both: true, span: 18, reach: 34, ideal: 18, lunge: 4, arc: 3.2, low: true, aim: 'shin', poise: 60, launch: 14, push: 26, armor: true, shock: 1.6, body: [{ lean: -0.3, drop: 0 }, { lean: 0.95, drop: 17 }] }),
   headbutt: st('H', [0.3, 0.12, 0.1, 0.36], 44, { reach: 18, ideal: 3, lunge: 18, poise: 34, push: 20, body: [{ lean: -0.4, drop: 2 }, { lean: 0.66, drop: 5 }] }),
   // ---- upright kaiju
+  'claw jab': st('L', [0.22, 0.11, 0.08, 0.3], 26, { W: [17, 60, 2], F: [0, -2, 4], reach: 28, poise: 11, aim: 'chest', body: [{ twist: 0.3, jaw: 0.2 }, { twist: -0.6, lean: 0.16, jaw: 0.5 }] }),
+  'rising claw': st('R', [0.4, 0.16, 0.16, 0.46], 54, { W: [-20, 22, 6], M: [-16, 34, 28], F: [4, 20, -2], poise: 34, launch: 17, push: 20, body: [{ twist: -0.55, lean: 0.4, drop: 10 }, { twist: 0.6, lean: -0.2, jaw: 1 }] }),
+  'cross chop': st('R', [0.4, 0.16, 0.14, 0.46], 56, { W: [9, 90, -4], M: [-2, 94, 24], F: [-12, -24, 0], poise: 32, push: 22, turn: -1, body: [{ twist: 0.6, lean: -0.16 }, { twist: -0.5, lean: 0.36, drop: 6, jaw: 0.6 }] }),
+  barge: st('B', [0.32, 0.3, 0.14, 0.5], 52, { reach: 21, ideal: 0, lunge: 42, poise: 34, push: 52, armor: true, aim: 'chest', body: [{ twist: 0.4, lean: 0.14, drop: 4 }, { twist: -0.9, lean: 0.46, drop: 6, jaw: 0.4 }] }),
+  roar: st('H', [0.4, 0.25, 0.75, 0.3], 0, { taunt: true, lunge: 0, body: [{ neck: 0.45, lean: 0.35, drop: 6, jaw: 0.1 }, { neck: -0.75, lean: -0.3, rear: 0.45, jaw: 1 }] }),
   swipe: st('R', [0.34, 0.16, 0.12, 0.42], 40, { W: [-30, 66, -4], M: [-34, 60, 30], F: [24, -14, 0], pole: 'out', reach: 27, lunge: 18, ideal: 10, arc: 1.1, poise: 22, push: 18, turn: 1, aim: 'chest', body: [{ twist: -0.7, side: -0.06, jaw: 0.3 }, { twist: 0.85, lean: 0.2, drop: 3, jaw: 0.7 }] }),
   'back swipe': st('L', [0.3, 0.16, 0.12, 0.44], 42, { W: [30, 62, -4], M: [34, 58, 30], F: [-24, -10, 0], pole: 'out', reach: 27, lunge: 18, ideal: 10, arc: 1.1, poise: 22, push: 18, turn: -1, aim: 'chest', body: [{ twist: 0.7, side: 0.06, jaw: 0.3 }, { twist: -0.85, lean: 0.2, drop: 3, jaw: 0.7 }] }),
   maul: st('R', [0.56, 0.18, 0.2, 0.62], 76, { W: [-14, 92, -10], M: [-12, 96, 22], F: [2, -24, 0], both: true, span: 16, lunge: 20, poise: 50, launch: 9, push: 20, armor: true, shock: 1.1, body: [{ lean: -0.36, jaw: 1 }, { lean: 0.56, drop: 10, jaw: 0.5 }] }),
@@ -39,7 +48,10 @@ export const STRIKES = {
   // ---- with a torn-up building overhead. T = fixed end point in own space, span = hand spacing
   'building smash': st('R', [0.46, 0.2, 0.22, 0.6], 92, { prop: 'smash', W: [-13, 92, -16], M: [-13, 104, 16], T: [-13, 52, 27], F: [0, -10, 0], span: 26, both: true, reach: 38, ideal: 26, lunge: 16, arc: 1, poise: 80, launch: 12, push: 28, armor: true, shock: 1.3, body: [{ lean: -0.34, drop: 1 }, { lean: 0.5, drop: 9 }] }),
   'building hurl': st('R', [0.42, 0.18, 0.16, 0.5], 84, { prop: 'hurl', W: [-13, 88, -18], M: [-13, 102, 6], T: [-13, 82, 24], F: [0, -14, 6], span: 26, both: true, lunge: 5, ideal: 0, body: [{ lean: -0.4, drop: 3 }, { lean: 0.42, drop: 5 }] }),
-  // ---- kaiju
+  // ---- four-legged kaiju
+  snap: st('H', [0.26, 0.1, 0.1, 0.34], 28, { reach: 20, ideal: 3, lunge: 16, poise: 13, aim: 'chest', body: [{ neck: -0.25, jaw: 0.8 }, { neck: 0.2, thrust: 0.7, jaw: 0 }] }),
+  'skull swat': st('H', [0.4, 0.17, 0.14, 0.46], 48, { reach: 22, ideal: 4, lunge: 14, arc: 1.3, poise: 26, push: 38, turn: 1, aim: 'chest', body: [{ twist: 0.8, neck: 0.1, drop: 4 }, { twist: -0.85, neck: -0.1, thrust: 0.5 }] }),
+  'fore stomp': st('FR', [0.5, 0.16, 0.18, 0.5], 52, { W: [-14, 62, 26], T: [-11, 6, 40], F: [0, 0, 0], reach: 23, ideal: 7, lunge: 12, low: true, arc: 1.3, aim: 'shin', poise: 36, shock: 1.1, body: [{ rear: 0.75, neck: -0.2, jaw: 0.6 }, { rear: 0.02, neck: 0.3, drop: 5 }] }),
   'claw rake': st('FL', [0.42, 0.17, 0.14, 0.46], 44, { W: [28, 62, 14], M: [30, 58, 46], F: [-22, -12, 2], reach: 24, ideal: 8, lunge: 18, arc: 1.0, poise: 24, aim: 'chest', body: [{ rear: 0.5, twist: 0.3, jaw: 0.4 }, { rear: 0.26, twist: -0.42, jaw: 0.7 }] }),
   'claw rake back': st('FR', [0.32, 0.17, 0.14, 0.5], 44, { W: [-28, 62, 14], M: [-30, 58, 46], F: [22, -12, 2], reach: 24, ideal: 8, lunge: 18, arc: 1.0, poise: 24, aim: 'chest', body: [{ rear: 0.5, twist: -0.3, jaw: 0.4 }, { rear: 0.26, twist: 0.42, jaw: 0.7 }] }),
   bite: st('H', [0.46, 0.14, 0.26, 0.5], 56, { reach: 20, ideal: 2, lunge: 30, poise: 26, aim: 'chest', body: [{ neck: -0.45, jaw: 1, rear: 0.12, drop: 3 }, { neck: 0.3, thrust: 1, jaw: 0.1, rear: 0.12 }] }),
@@ -55,11 +67,11 @@ export const PRY = { rip: 0.62, end: 1.35 };
 /** What a falling city does to whoever is under it: per 10 m cell, with a ceiling so it never decides a fight alone. */
 export const RUBBLE = { cell: 3.4, cap: 72, floor: 22 };
 
-export const BASE_STRIKES = ['jab', 'cross', 'hook', 'uppercut', 'body blow', 'overhead slam', 'elbow', 'shoulder charge', 'backhand'];
-export const KICK_STRIKES = ['front kick', 'roundhouse', 'low sweep', 'axe kick', 'flying knee'];
+export const BASE_STRIKES = ['jab', 'cross', 'hook', 'uppercut', 'body blow', 'overhead slam', 'elbow', 'shoulder charge', 'backhand', 'double punch', 'fist bump'];
+export const KICK_STRIKES = ['front kick', 'roundhouse', 'low sweep', 'axe kick', 'flying knee', 'knee strike'];
 export const HEAVY_STRIKES = ['double hammer', 'ground pound', 'headbutt'];
-export const KAIJU_STRIKES = ['claw rake', 'claw rake back', 'bite', 'plough toss', 'tail whip', 'ram', 'body slam'];
-export const BRUTE_STRIKES = ['swipe', 'back swipe', 'maul', 'lunging bite', 'gore', 'stomp', 'tail lash', 'pounce', 'talon'];
+export const KAIJU_STRIKES = ['claw rake', 'claw rake back', 'bite', 'plough toss', 'tail whip', 'ram', 'body slam', 'snap', 'skull swat', 'fore stomp', 'roar'];
+export const BRUTE_STRIKES = ['swipe', 'back swipe', 'maul', 'lunging bite', 'gore', 'stomp', 'tail lash', 'pounce', 'talon', 'claw jab', 'rising claw', 'cross chop', 'barge', 'roar'];
 
 /** Which strikes a fighter may use. Kicks belong to frames that can balance on one leg. */
 export function strikesFor(f, classes) {
@@ -67,19 +79,19 @@ export function strikesFor(f, classes) {
   return [...BASE_STRIKES, ...(classes[f.class].kicks ? KICK_STRIKES : HEAVY_STRIKES)];
 }
 
-const HANDS = ['jab', 'cross', 'hook', 'uppercut'], LEGS = ['front kick', 'roundhouse', 'axe kick'];
+/** Repeating a button walks through one of these. Each new string takes the next one, so mashing never looks the same twice. */
+const HANDS = [['jab', 'cross', 'hook', 'uppercut'], ['jab', 'body blow', 'elbow', 'double punch'], ['cross', 'hook', 'backhand', 'uppercut']], LEGS = [['front kick', 'roundhouse', 'axe kick'], ['knee strike', 'roundhouse', 'front kick']];
+const hand = new Set(HANDS.flat()), next = (R, last) => { const i = R.indexOf(last); return R[i < 0 || i === R.length - 1 ? 0 : i + 1]; };
 /** Turns a button plus what the body is doing into a strike. `last` is the strike being chained from. */
-export function pickStrike(btn, { fwd = false, back = false, side = false, run = false, air = false, kicks = true, last = null } = {}) {
+export function pickStrike(btn, { fwd = false, back = false, side = false, run = false, air = false, kicks = true, last = null, route = 0 } = {}) {
   if (btn === 'kick') {
     if (!kicks) return air ? null : run ? 'shoulder charge' : back || last === 'headbutt' ? 'ground pound' : 'headbutt';
-    if (air || run) return 'flying knee'; if (back) return 'low sweep'; if (HANDS.includes(last)) return 'roundhouse';
-    const i = LEGS.indexOf(last); return LEGS[i < 0 || i === LEGS.length - 1 ? 0 : i + 1];
+    if (air || run) return 'flying knee'; if (back) return 'low sweep'; if (hand.has(last)) return 'roundhouse'; return next(LEGS[route % LEGS.length], last);
   }
   if (air) return kicks ? 'flying knee' : null;
   if (run) return 'shoulder charge';
-  if (btn === 'heavy') return back ? 'uppercut' : HANDS.includes(last) ? 'body blow' : last === 'body blow' ? 'uppercut' : kicks ? 'overhead slam' : 'double hammer';
-  if (side && !last) return 'backhand'; if (fwd && last === 'cross') return 'elbow';
-  const i = HANDS.indexOf(last); return HANDS[i < 0 || i === HANDS.length - 1 ? 0 : i + 1];
+  if (btn === 'heavy') return back ? 'uppercut' : last === 'body blow' ? 'uppercut' : hand.has(last) ? 'body blow' : fwd ? 'double punch' : kicks ? 'overhead slam' : 'double hammer';
+  if (side && !last) return 'backhand'; if (fwd && last === 'cross') return 'elbow'; return next(HANDS[route % HANDS.length], last);
 }
 
 /** The same blow thrown with the other side of the body, for when an arm or leg is gone. */

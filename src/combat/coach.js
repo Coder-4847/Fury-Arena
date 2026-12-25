@@ -3,7 +3,7 @@ import { LESSONS, sayOf } from '../data/modes.js';
 export class Coach {
   constructor(duel, touch) { this.duel = duel; this.touch = touch; this.i = 0; this.pause = 0; this.home = null; this.jab = 1.5; this.show(); }
   get lesson() { return LESSONS[this.i]; }
-  show() { const l = this.lesson; this.duel.ui.lesson(l ? { n: this.i + 1, of: LESSONS.length, say: sayOf(l, this.duel.player.data), key: this.touch ? l.touch : l.key } : null); }
+  show() { const l = this.lesson; this.duel.ui.lesson(l ? { n: this.i + 1, of: LESSONS.length, say: sayOf(l, this.duel.player.data), key: this.touch ? l.touch : l.key, pad: l.pad } : null); }
   hear(name, info) { if (this.pause > 0 || !this.lesson || !this.duel.fight.live || !this.lesson.ok(name, info)) return; this.pause = this.lesson.last ? 9 : 1; this.duel.ui.lesson({ done: true }); this.duel.sound.ui(); }
   /** The partner's brain: stay close, and only swing when the lesson is about blocking. */
   update(dt) {

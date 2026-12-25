@@ -21,7 +21,7 @@ Ten robots to drive and twelve kaiju to fight, each with its own body, stats and
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
-| Move / run | W A S D / Shift | Left stick / L3 or RT |
+| Move / run | W A S D / Shift | Left stick / hold RT or click L3 |
 | Jets / dash | Space / Q | A / RB |
 | Punch string (jab, cross, hook, uppercut) | J or left click | X |
 | Heavy (overhead slam, body blow after a punch, uppercut with S) | K or right click | Y |
@@ -39,7 +39,7 @@ Ten robots to drive and twelve kaiju to fight, each with its own body, stats and
 | Weather / headlamps / horn | T / N / H | |
 | Pause and move list | Esc or P | Menu |
 
-Touch controls appear on phones and tablets. A gamepad also works in every menu.
+Touch controls appear on phones and tablets. Any controller works, in fights and in menus, and every button can be changed under Controller on the title screen. Browsers only show a controller after you press a button on it.
 
 ## Phases
 
@@ -56,6 +56,8 @@ Touch controls appear on phones and tablets. A gamepad also works in every menu.
 - `src/data/modes.js` (modes, campaign, survival order, scoring, lessons, no rendering), `src/combat/coach.js` (training)
 - `src/core/score.js` (the soundtrack), `audio.js` (every other sound), `src/ui/padnav.js` (menus by gamepad)
 - `src/mech`: `kit.js` (chamfered plates), `materials.js` (worn paint), `meridian.js` (the first model), `forge.js` (the shared parts shop), `heavies.js` and `strikers.js` (the other nine), `mech.js` (physics, procedural walk, leg IK)
+- `src/data/styles.js`: every fighter's favourite strings and its temper, which decides how it moves between eight moods (press, stalk, bait, rush, flank, zone, rest, retreat). `tools/variety.mjs` measures repetition and knockdowns
+- `src/core/pad.js`: controller layouts and rebinding
 - `src/combat`: `fight.js` (rules, no rendering), `powers.js` (every power as rules), `ai.js` (opponent and pathfinding), `motion.js` (strike paths to limb targets), `duel.js` (staging)
 - `src/world/ruin.js`: how buildings fail (support, load, toppling), no rendering; `breakage.js` draws it; `crowd.js` is the people
 - `src/render/wreckage.js`: debris, dust, fires

@@ -25,7 +25,8 @@
   </article>
   <div class="pick"><label>Mode<select id="mode"></select></label><label class="lrobot">Your robot<select id="robot"></select></label><label>Fight<select id="bout"></select></label><label>Opponent<select id="foe"></select></label><label>Arena<select id="arena"></select></label><label>Difficulty<select id="skill"></select></label></div>
   <p id="minfo"></p>
-  <nav><button id="deploy" class="go">Deploy</button><button id="openroster">Roster</button><button id="opensettings">Settings</button></nav>
+  <nav><button id="deploy" class="go">Deploy</button><button id="openroster">Roster</button><button id="opensettings">Settings</button><button id="opencontrols2">Controller</button></nav>
+  <p id="padhint"></p>
 </main>
 
 <div id="hud" hidden>
@@ -45,15 +46,17 @@
 <div id="touch" hidden><button id="tfinish" data-act="finish" hidden>Finish it</button><div data-stick><i></i></div><div class="acts"><button data-act="p1">Tether</button><button data-act="p2">Beam</button><button data-act="p3">Orbit</button><button data-act="grab">Grab</button><button data-act="block">Block</button><button data-act="dash">Dash</button><button data-act="jump">Jets</button><button data-act="kick">Kick</button><button data-act="light">Punch</button><button data-act="heavy">Heavy</button></div><button class="tpause" data-act="pause">Pause</button></div>
 
 <dialog id="pause"><h2>Paused</h2><div class="row"><button id="resume" class="go">Resume</button><button id="psettings">Settings</button><button id="quit">Title screen</button></div>
-  <dl class="keys"><div><dt>W A S D</dt><dd>Move, circle when locked on</dd></div><div><dt>Shift / Space / Q</dt><dd>Run / jets / dash</dd></div><div><dt>J or left click</dt><dd>Punch. Repeat for jab, cross, hook, uppercut</dd></div><div><dt>K or right click</dt><dd>Overhead slam. After a punch: body blow</dd></div><div><dt>S + K</dt><dd>Uppercut</dd></div><div><dt>A or D + J</dt><dd>Backhand</dd></div><div><dt>Run + J / run + L</dt><dd>Shoulder charge / flying knee</dd></div><div><dt>L</dt><dd>Kick. Heavy frames: headbutt, ground pound</dd></div><div><dt>S + L</dt><dd>Low sweep</dd></div><div><dt>F</dt><dd>Block. Tap just before a hit to parry</dd></div><div><dt>U</dt><dd>Grab and throw, beats blocking</dd></div><div><dt>U at a building</dt><dd>Tear it up. J smashes, U throws</dd></div><div><dt>X when it reels</dt><dd>Finish it. S + X and A + X pick other endings</dd></div><div><dt>Shift at a wall</dt><dd>Crash straight through</dd></div><div><dt>1 / 2 / 3</dt><dd id="pkeys"></dd></div><div><dt>E / V</dt><dd>Lock on / camera</dd></div><div><dt>T / N / H</dt><dd>Weather / lamps / horn</dd></div><div><dt>Player two</dt><dd>Gamepad, or arrows. Number pad 4 5 6 strike, 0 blocks, Enter grabs, 7 8 9 jet, dash, finish</dd></div></dl></dialog>
+  <dl class="keys"><div><dt>W A S D</dt><dd>Move, always relative to the screen</dd></div><div><dt>Shift / Space / Q</dt><dd>Run / jets / dash. Dash also rolls you off the floor</dd></div><div><dt>J or left click</dt><dd>Punch. Repeat for jab, cross, hook, uppercut</dd></div><div><dt>K or right click</dt><dd>Overhead slam. After a punch: body blow. W + K: double punch</dd></div><div><dt>S + K</dt><dd>Uppercut</dd></div><div><dt>A or D + J</dt><dd>Backhand</dd></div><div><dt>Run + J / run + L</dt><dd>Shoulder charge / flying knee</dd></div><div><dt>L</dt><dd>Kick. Heavy frames: headbutt, ground pound</dd></div><div><dt>S + L</dt><dd>Low sweep</dd></div><div><dt>F</dt><dd>Block. Tap just before a hit to parry</dd></div><div><dt>U</dt><dd>Grab and throw, beats blocking</dd></div><div><dt>U at a building</dt><dd>Tear it up. J smashes, U throws</dd></div><div><dt>X when it reels</dt><dd>Finish it. S + X and A + X pick other endings</dd></div><div><dt>Shift at a wall</dt><dd>Crash straight through</dd></div><div><dt>1 / 2 / 3</dt><dd id="pkeys"></dd></div><div><dt>E / V</dt><dd>Lock on / camera</dd></div><div><dt>T / N / H</dt><dd>Weather / lamps / horn</dd></div><div><dt>Player two</dt><dd>Gamepad, or arrows. Number pad 4 5 6 strike, 0 blocks, Enter grabs, 7 8 9 jet, dash, finish</dd></div></dl></dialog>
 
 <dialog id="result"><h2 id="rtitle"></h2><p id="rline"></p><dl id="rstats" class="keys"></dl><div class="row"><button id="rematch" class="go">Rematch</button><button id="leave">Title screen</button></div></dialog>
 
 <dialog id="settings"><h2>Settings</h2><form method="dialog">
   <label>Graphics<select id="s-quality"></select></label><label>Weather<select id="s-weather"></select></label>
   <label>Volume<input id="s-volume" type="range" min="0" max="1" step="0.05"></label><label>Music<input id="s-music" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="s-sensitivity" type="range" min="0.3" max="2.5" step="0.1"></label>
-  <label>Camera shake<input id="s-shake" type="range" min="0" max="1.5" step="0.1"></label><label class="check"><input id="s-invertY" type="checkbox">Invert vertical look</label>
-  <button class="go">Done</button></form></dialog>
+  <label>Camera shake<input id="s-shake" type="range" min="0" max="1.5" step="0.1"></label><label class="check"><input id="s-rumble" type="checkbox">Controller vibration</label><label class="check"><input id="s-invertY" type="checkbox">Invert vertical look</label>
+  <div class="row"><button class="go">Done</button><button type="button" id="opencontrols">Controller</button></div></form></dialog>
+
+<dialog id="controls"><h2>Controller</h2><p id="padname"></p><div id="binds"></div><div class="row"><button id="controlsdone" class="go">Done</button><button id="padreset">Reset buttons</button></div></dialog>
 
 <dialog id="roster"><h2>Roster</h2><p>Every fighter spends the same 30 points, so none is simply better. Light and medium robots can kick. Heavy ones cannot.</p><div id="rosterlist"></div><form method="dialog"><button class="go">Close</button></form></dialog>
 <script type="module" src="src/main.js"></script>

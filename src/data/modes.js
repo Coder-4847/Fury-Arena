@@ -66,14 +66,14 @@ export class Run {
 
 /** Training steps. ok(event, info) is asked about everything that happens; me = the player did it. */
 export const LESSONS = [
-  { say: 'Walk around it', key: 'W A S D', touch: 'Left stick', ok: (e, i) => e === 'walk' && i.far > 45 },
-  { say: 'Land three punches in a row', key: 'J, J, J', touch: 'Punch x3', ok: (e, i) => e === 'hit' && i.me && i.combo >= 3 },
-  { say: 'Bring down a heavy slam', key: 'K', touch: 'Heavy', ok: (e, i) => e === 'hit' && i.me && i.button === 'heavy' },
-  { say: (heavy) => heavy ? 'Too heavy to kick, so use your head' : 'Kick it', key: 'L', touch: 'Kick', ok: (e, i) => e === 'hit' && i.me && i.button === 'kick' },
-  { say: 'Hold block and take a punch', key: 'F', touch: 'Block', hits: true, ok: (e, i) => (e === 'block' || e === 'parry') && !i.me },
-  { say: 'Grab it and throw it', key: 'U', touch: 'Grab', ok: (e, i) => e === 'thrown' && i.me },
-  { say: 'Use a power', key: '1, 2 or 3', touch: 'A power button', full: true, ok: (e, i) => e === 'cast' && i.me },
-  { say: 'Dash out of trouble', key: 'Q', touch: 'Dash', ok: (e) => e === 'dash' },
-  { say: 'It is reeling. Get close and end it', key: 'X', touch: 'Finish it', last: true, ok: (e, i) => e === 'finish' && i.me },
+  { say: 'Walk around it', key: 'W A S D', pad: 'Left stick', touch: 'Left stick', ok: (e, i) => e === 'walk' && i.far > 45 },
+  { say: 'Land three punches in a row', key: 'J, J, J', pad: '[light] x3', touch: 'Punch x3', ok: (e, i) => e === 'hit' && i.me && i.combo >= 3 },
+  { say: 'Bring down a heavy slam', key: 'K', pad: '[heavy]', touch: 'Heavy', ok: (e, i) => e === 'hit' && i.me && i.button === 'heavy' },
+  { say: (heavy) => heavy ? 'Too heavy to kick, so use your head' : 'Kick it', key: 'L', pad: '[kick]', touch: 'Kick', ok: (e, i) => e === 'hit' && i.me && i.button === 'kick' },
+  { say: 'Hold block and take a punch', key: 'F', pad: '[block]', touch: 'Block', hits: true, ok: (e, i) => (e === 'block' || e === 'parry') && !i.me },
+  { say: 'Grab it and throw it', key: 'U', pad: '[grab]', touch: 'Grab', ok: (e, i) => e === 'thrown' && i.me },
+  { say: 'Use a power', key: '1, 2 or 3', pad: '[p1], [p2] or [p3]', touch: 'A power button', full: true, ok: (e, i) => e === 'cast' && i.me },
+  { say: 'Dash out of trouble', key: 'Q', pad: '[dash]', touch: 'Dash', ok: (e) => e === 'dash' },
+  { say: 'It is reeling. Get close and end it', key: 'X', pad: '[finish]', touch: 'Finish it', last: true, ok: (e, i) => e === 'finish' && i.me },
 ];
 export const sayOf = (l, data) => typeof l.say === 'function' ? l.say(!CLASSES[data.class].kicks) : l.say;

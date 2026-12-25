@@ -1,5 +1,6 @@
 // Keyboard, mouse, gamepad and touch merged into one intent object per frame.
 import { clamp } from './math.js';
+import { pads, down, DEFAULT_BINDS } from './pad.js';
 const KEYS = {
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   ShiftLeft: 'run', ShiftRight: 'run', Space: 'jump', KeyQ: 'dash', KeyV: 'view', KeyH: 'horn', KeyT: 'weather', KeyN: 'lamps',
@@ -8,17 +9,17 @@ const KEYS = {
 };
 /** Player two on the same keyboard. */
 const KEYS2 = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', NumpadAdd: 'run', Numpad4: 'light', Numpad5: 'heavy', Numpad6: 'kick', NumpadEnter: 'grab', Numpad0: 'block', Numpad7: 'jump', Numpad8: 'dash', Numpad9: 'finish', Numpad1: 'p1', Numpad2: 'p2', Numpad3: 'p3' };
-const PAD = { 0: 'jump', 1: 'kick', 2: 'light', 3: 'heavy', 4: 'block', 5: 'dash', 6: 'grab', 8: 'view', 9: 'pause', 10: 'run', 11: 'lock', 12: 'p2', 13: 'finish', 14: 'p1', 15: 'p3' };
-const dead = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;
+/** Round dead zone, so pushing slightly off a straight line still works. */
+const stick = (x, y) => { const l = Math.hypot(x, y); if (l < 0.18) return [0, 0]; const k = Math.min(1, (l - 0.18) / 0.74) / l; return [x * k, y * k]; };
 
 export class Input {
   constructor(surface) {
     this.surface = surface; this.held = new Set(); this.pressed = new Set(); this.padHeld = new Set();
-    this.look = { x: 0, y: 0 }; this.zoom = 0; this.stick = { x: 0, y: 0 }; this.enabled = false; this.usedLook = 0; this.duo = false; this.two = { held: new Set(), pressed: new Set(), pad: new Set() };
+    this.look = { x: 0, y: 0 }; this.zoom = 0; this.stick = { x: 0, y: 0 }; this.enabled = false; this.binds = { ...DEFAULT_BINDS }; this.pad = null; this.device = 'keys'; this.runOn = false; this.usedLook = 0; this.duo = false; this.two = { held: new Set(), pressed: new Set(), pad: new Set() };
     addEventListener('keydown', (e) => {
       if (this.duo && this.enabled && KEYS2[e.code]) { e.preventDefault(); const k = KEYS2[e.code]; if (!e.repeat) { this.two.held.add(k); this.two.pressed.add(k); } return; }
       const a = KEYS[e.code];
-      if (!a || e.ctrlKey || e.metaKey) return;
+      this.device = 'keys'; if (!a || e.ctrlKey || e.metaKey) return;
       if (e.target.matches?.('input,select,button') && a !== 'pause') return;
       if (document.querySelector('dialog[open]:not(#pause)')) return;                 // those dialogs handle their own keys
       if (this.enabled || a === 'pause') e.preventDefault();
@@ -72,7 +73,7 @@ export class Input {
   /** Player two: a gamepad if there is one spare, plus arrows and number pad. */
   second(pad) {
     const T = this.two, now = new Set(), h = T.held; let x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), y = (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0);
-    if (pad) { x += dead(pad.axes[0]); y -= dead(pad.axes[1]); for (const i in PAD) if (pad.buttons[i]?.pressed) { now.add(PAD[i]); if (!T.pad.has(PAD[i])) (PAD[i] === 'pause' ? this : T).pressed.add(PAD[i]); } if (pad.buttons[7]?.pressed) now.add('run'); }
+    if (pad) { const [ax, ay] = stick(pad.axes[0], pad.axes[1]); x += ax; y -= ay; for (const a in this.binds) if (down(pad.buttons[this.binds[a]])) { now.add(a); if (!T.pad.has(a)) (a === 'pause' ? this : T).pressed.add(a); } }
     T.pad = now; const l = Math.max(1, Math.hypot(x, y)), on = (a) => h.has(a) || now.has(a), out = { x: x / l, y: y / l, run: on('run'), pressed: T.pressed, hold: { jump: on('jump'), block: on('block') } }; T.pressed = new Set(); return out;
   }
   /** Reads everything once. Call exactly once per rendered frame. */
@@ -80,15 +81,15 @@ export class Input {
     const h = this.held, on = (a) => h.has(a) || this.padHeld.has(a);
     let x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0) + this.stick.x;
     let y = (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0) + this.stick.y;
-    const pads = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected && p.mapping === 'standard'), pad = this.duo && pads.length < 2 ? null : pads[0], two = this.duo ? this.second(pads.length < 2 ? pads[0] : pads[1]) : null;
+    const all = pads(), pad = this.pad = this.duo && all.length < 2 ? null : all[0] || null, two = this.duo ? this.second(all.length < 2 ? all[0] : all[1]) : null;
     const now = new Set();
     if (pad) {
-      x += dead(pad.axes[0]); y -= dead(pad.axes[1]);
-      const lx = dead(pad.axes[2]), ly = dead(pad.axes[3]);
+      const [ax, ay] = stick(pad.axes[0], pad.axes[1]), [lx, ly] = stick(pad.axes[2], pad.axes[3]); x += ax; y -= ay; if (ax || ay || lx || ly) this.device = 'pad';
       if (lx || ly) this.addLook(lx * dt * 1100, ly * dt * 750);
-      for (const i in PAD) if (pad.buttons[i]?.pressed) { now.add(PAD[i]); if (!this.padHeld.has(PAD[i])) this.pressed.add(PAD[i]); }
-      if (pad.buttons[7]?.pressed) now.add('run');
-    }
+      for (const a in this.binds) if (down(pad.buttons[this.binds[a]])) { this.device = 'pad'; now.add(a); if (!this.padHeld.has(a)) this.pressed.add(a); }
+      // Clicking the left stick also runs, and keeps running until the stick is let go.
+      if (down(pad.buttons[10]) && !Object.values(this.binds).includes(10)) { this.device = 'pad'; this.runOn = true; } if (!ax && !ay) this.runOn = false; if (this.runOn) now.add('run');
+    } else this.runOn = false;
     this.padHeld = now;
     const kx = (h.has('camR') ? 1 : 0) - (h.has('camL') ? 1 : 0), ky = (h.has('camD') ? 1 : 0) - (h.has('camU') ? 1 : 0);
     if (kx || ky) this.addLook(kx * dt * 900, ky * dt * 600);
